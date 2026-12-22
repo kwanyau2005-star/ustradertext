@@ -63,9 +63,9 @@ export const constants = {
   coreUniverse50: "AAPL, MSFT, NVDA, AMZN, META, GOOGL, TSLA, AVGO, NFLX, AMD, PLTR, MU, TSM, ASML, ARM, JPM, BAC, GS, MS, C, WFC, XOM, CVX, UNH, LLY, COST, WMT, ORCL, CRM, QCOM",
   defaultApiKeys: {
     polygon: "",
-    finnhub: "K48p6c7MmDXPM6a2jLn0e53Xqw3w4Xzpts8VB9vcPeQ080lcGQ2JPTOa8393b021",
-    minishareRtUs: "dIFnS05lM2Cxm7Nydo7ijr3kxZt4BomWu0s8Rv5jtyOJ2F0iVYIgawhM3e7825ce",
-    minishareUsDaily: "d6NcHa2RSm2htu5XpHR8s2Sbd19y4SsBS2y00ZnN899Mwv5EVTJBYk1Gea566c0e"
+    finnhub: "",
+    minishareRtUs: "",
+    minishareUsDaily: ""
   },
   deploymentMode: (() => {
     const hostname = location.hostname || "";

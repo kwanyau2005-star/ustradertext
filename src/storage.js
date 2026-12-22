@@ -4,6 +4,8 @@
 import { el, state, constants } from "./dom.js";
 
 const { deploymentMode, defaultApiKeys, priceProviderVersionKey, priceProviderVersionValue, runtimeSettingsKey } = constants;
+const ttshareNewsSessionKey = "dashboardTTShareNewsAuthCode";
+const ttshareDailySessionKey = "dashboardTTShareDailyAuthCode";
 
 // === bandwidth tracking (for status bar) ===
 export function addRunBytes(bytes) {
@@ -46,20 +48,13 @@ export function importKeysFromUrlOnce() {
   if (!hash) return false;
   const params = new URLSearchParams(hash);
   const pk = params.get("pk");
-  const fh = params.get("fh");
   const mrt = params.get("mrt");
-  const mdy = params.get("mdy");
+  const containsLegacyTokens = params.has("fh") || params.has("mdy");
   let changed = false;
   if (!deploymentMode.isManagedPolygonProxy && pk && String(pk).trim().length >= 8) {
     const v = String(pk).trim();
     localStorage.setItem("dashboardPolygonKey", v);
     el.polygonKey.value = v;
-    changed = true;
-  }
-  if (fh && String(fh).trim().length >= 8) {
-    const v = String(fh).trim();
-    localStorage.setItem("dashboardFinnhubKey", v);
-    el.finnhubKey.value = v;
     changed = true;
   }
   if (mrt && String(mrt).trim().length >= 8) {
@@ -68,65 +63,67 @@ export function importKeysFromUrlOnce() {
     el.minishareRtUsKey.value = v;
     changed = true;
   }
-  if (mdy && String(mdy).trim().length >= 8) {
-    const v = String(mdy).trim();
-    localStorage.setItem("dashboardMinishareUsDailyKey", v);
-    el.minishareUsDailyKey.value = v;
-    changed = true;
-  }
-  if (changed) history.replaceState(null, "", location.pathname + location.search);
+  if (changed || containsLegacyTokens) history.replaceState(null, "", location.pathname + location.search);
   return changed;
 }
 export function saveKeys() {
   if (!deploymentMode.isManagedPolygonProxy) {
     localStorage.setItem("dashboardPolygonKey", el.polygonKey.value.trim());
   }
-  localStorage.setItem("dashboardFinnhubKey", el.finnhubKey.value.trim());
+  const newsAuthCode = el.finnhubKey.value.trim();
+  const dailyAuthCode = el.minishareUsDailyKey.value.trim();
+  if (newsAuthCode) sessionStorage.setItem(ttshareNewsSessionKey, newsAuthCode);
+  else sessionStorage.removeItem(ttshareNewsSessionKey);
+  if (dailyAuthCode) sessionStorage.setItem(ttshareDailySessionKey, dailyAuthCode);
+  else sessionStorage.removeItem(ttshareDailySessionKey);
+  localStorage.removeItem("dashboardFinnhubKey");
+  localStorage.removeItem("dashboardMinishareUsDailyKey");
+  sessionStorage.removeItem("dashboardFinnhubKey");
+  sessionStorage.removeItem("dashboardMinishareUsDailyKey");
   localStorage.setItem("dashboardMinishareRtUsKey", el.minishareRtUsKey.value.trim());
-  localStorage.setItem("dashboardMinishareUsDailyKey", el.minishareUsDailyKey.value.trim());
   applyKeyUiState();
   el.statusHint.textContent = deploymentMode.isManagedPolygonProxy
-    ? "Render 模式：Massive key 由伺服器管理；本機保存 minishare 新聞 / 美股即時 / 美股日線授權碼。"
-    : "Keys 已永久儲存到本機瀏覽器。";
+    ? "Massive key 由伺服器管理；TTShare 新聞與日線授權碼只暫存於本分頁。"
+    : "TTShare 新聞與日線授權碼只暫存於本分頁；關閉分頁即清除。";
 }
 export function loadKeys() {
   const localPolygon = localStorage.getItem("dashboardPolygonKey");
-  const localFinnhub = localStorage.getItem("dashboardFinnhubKey");
   const localMinishareRtUs = localStorage.getItem("dashboardMinishareRtUsKey");
-  const localMinishareUsDaily = localStorage.getItem("dashboardMinishareUsDailyKey");
   const sessionPolygon = sessionStorage.getItem("dashboardPolygonKey");
-  const sessionFinnhub = sessionStorage.getItem("dashboardFinnhubKey");
   const sessionMinishareRtUs = sessionStorage.getItem("dashboardMinishareRtUsKey");
-  const sessionMinishareUsDaily = sessionStorage.getItem("dashboardMinishareUsDailyKey");
+  const sessionNewsAuthCode = sessionStorage.getItem(ttshareNewsSessionKey);
+  const sessionDailyAuthCode = sessionStorage.getItem(ttshareDailySessionKey);
   const localProviderVersion = localStorage.getItem(priceProviderVersionKey);
   const shouldMigratePolygonKey = localProviderVersion !== priceProviderVersionValue;
   const imported = importKeysFromUrlOnce();
   const p = deploymentMode.isManagedPolygonProxy
     ? ""
     : (shouldMigratePolygonKey ? defaultApiKeys.polygon : (localPolygon || sessionPolygon || defaultApiKeys.polygon));
-  const f = localFinnhub || sessionFinnhub || defaultApiKeys.finnhub;
   const rt = localMinishareRtUs || sessionMinishareRtUs || defaultApiKeys.minishareRtUs;
-  const dy = localMinishareUsDaily || sessionMinishareUsDaily || defaultApiKeys.minishareUsDaily;
+  localStorage.removeItem("dashboardFinnhubKey");
+  localStorage.removeItem("dashboardMinishareUsDailyKey");
+  sessionStorage.removeItem("dashboardFinnhubKey");
+  sessionStorage.removeItem("dashboardMinishareUsDailyKey");
   if (p) {
     el.polygonKey.value = p;
     localStorage.setItem("dashboardPolygonKey", p);
     localStorage.setItem(priceProviderVersionKey, priceProviderVersionValue);
   }
-  if (f) { el.finnhubKey.value = f; localStorage.setItem("dashboardFinnhubKey", f); }
+  el.finnhubKey.value = sessionNewsAuthCode || "";
   if (rt) { el.minishareRtUsKey.value = rt; localStorage.setItem("dashboardMinishareRtUsKey", rt); }
-  if (dy) { el.minishareUsDailyKey.value = dy; localStorage.setItem("dashboardMinishareUsDailyKey", dy); }
+  el.minishareUsDailyKey.value = sessionDailyAuthCode || "";
   if (sessionPolygon) sessionStorage.removeItem("dashboardPolygonKey");
-  if (sessionFinnhub) sessionStorage.removeItem("dashboardFinnhubKey");
   if (sessionMinishareRtUs) sessionStorage.removeItem("dashboardMinishareRtUsKey");
-  if (sessionMinishareUsDaily) sessionStorage.removeItem("dashboardMinishareUsDailyKey");
   applyKeyUiState();
-  if (imported) el.statusHint.textContent = "已由網址導入並永久保存 key。";
+  if (imported) el.statusHint.textContent = "已由網址導入本機代理 Key。";
 }
 export function clearKeys() {
   if (!deploymentMode.isManagedPolygonProxy) localStorage.removeItem("dashboardPolygonKey");
   localStorage.removeItem("dashboardFinnhubKey");
   localStorage.removeItem("dashboardMinishareRtUsKey");
   localStorage.removeItem("dashboardMinishareUsDailyKey");
+  sessionStorage.removeItem(ttshareNewsSessionKey);
+  sessionStorage.removeItem(ttshareDailySessionKey);
   localStorage.removeItem(priceProviderVersionKey);
   if (!deploymentMode.isManagedPolygonProxy) sessionStorage.removeItem("dashboardPolygonKey");
   sessionStorage.removeItem("dashboardFinnhubKey");
@@ -138,8 +135,8 @@ export function clearKeys() {
   el.minishareUsDailyKey.value = "";
   applyKeyUiState();
   el.statusHint.textContent = deploymentMode.isManagedPolygonProxy
-    ? "已清除本機 minishare 授權碼（新聞 / 美股即時 / 美股日線）。Massive key 由伺服器端管理。"
-    : "本機已清除已保存 Keys。";
+    ? "已清除 TTShare 新聞 / 日線與本機行情授權碼。Massive key 由伺服器端管理。"
+    : "本機已清除已保存 Keys 與本分頁 TTShare 授權碼。";
 }
 export function hasSavedPolygonKey() {
   if (deploymentMode.isManagedPolygonProxy) return true;
@@ -153,7 +150,7 @@ export function applyKeyUiState() {
     const polygonBox = el.polygonKey?.closest?.("div");
     if (polygonBox) polygonBox.style.display = "none";
     if (el.modalIntro) {
-      el.modalIntro.textContent = "Render / 伺服器代理模式：Massive / Polygon key 由伺服器端管理；你仍然可以喺呢度填 minishare 新聞 / 美股即時 / 美股日線授權碼。";
+      el.modalIntro.textContent = "Massive / Polygon key 由伺服器端管理；TTShare 新聞與日線授權碼只暫存於本分頁。";
     }
     return;
   }
@@ -164,7 +161,7 @@ export function applyKeyUiState() {
     if (el.modalTitle?.textContent === "Keys（本機永久保存）") {
       try { document.getElementById("settingsModal")?.classList.remove("show"); } catch {}
     }
-    el.modalIntro.textContent = "已自動使用本機永久保存 key，一般情況唔使再手動填。";
+    el.modalIntro.textContent = "Massive / Polygon key 使用本機儲存；TTShare 授權碼只暫存於本分頁。";
   }
 }
 export async function promptAndSaveKey(kind) {
@@ -172,12 +169,17 @@ export async function promptAndSaveKey(kind) {
     el.statusHint.textContent = "伺服器代理模式：Massive / Polygon key 唔喺前端改，請去 Render 設定環境變數。";
     return;
   }
-  const title = kind === "polygon" ? "貼入 Massive / Polygon 代理 Key" : "貼入 minishare 授權碼";
-  const example = kind === "polygon" ? "例如：RES-XXXX-XXXX..." : "例如：K48p6c7MmD......";
+  const title = kind === "polygon" ? "貼入 Massive / Polygon 代理 Key" : "貼入 TTShare 新聞授權碼";
+  const example = kind === "polygon" ? "例如：RES-XXXX-XXXX..." : "TTShare news API 授權碼";
   const current = kind === "polygon"
     ? (localStorage.getItem("dashboardPolygonKey") || "")
-    : (localStorage.getItem("dashboardFinnhubKey") || "");
-  const value = window.prompt(`${title}\n\n${example}\n\n(會永久保存到本機 localStorage)`, current ? "（已保存，重新貼入覆蓋）" : "");
+    : (sessionStorage.getItem(ttshareNewsSessionKey) || "");
+  const value = window.prompt(
+    kind === "polygon"
+      ? `${title}\n\n${example}\n\n(會保存到本機 localStorage)`
+      : `${title}\n\n${example}\n\n(只暫存於本分頁，關閉分頁即清除)`,
+    current ? "（已暫存，重新貼入覆蓋）" : ""
+  );
   if (value == null) return;
   const trimmed = String(value).trim();
   if (!trimmed) {
@@ -185,11 +187,13 @@ export async function promptAndSaveKey(kind) {
     return;
   }
   if (kind === "polygon") localStorage.setItem("dashboardPolygonKey", trimmed);
-  else localStorage.setItem("dashboardFinnhubKey", trimmed);
+  else sessionStorage.setItem(ttshareNewsSessionKey, trimmed);
   if (kind === "polygon") el.polygonKey.value = trimmed;
   else el.finnhubKey.value = trimmed;
   applyKeyUiState();
-  el.statusHint.textContent = "已保存 key。下次打開自動載入。";
+  el.statusHint.textContent = kind === "polygon"
+    ? "Massive / Polygon Key 已保存到本機。"
+    : "TTShare 新聞授權碼已更新，只暫存於本分頁。";
 }
 
 // === auth codes for minishare (re-export) ===

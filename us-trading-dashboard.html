@@ -19,9 +19,9 @@
     <header class="hermes-header panel">
       <div class="hermes-brand-row">
         <div class="hermes-brand">
-          <div class="badge">USTradar Terminal</div>
-          <h1 class="hermes-title">GEX Heatmap Dashboard</h1>
-          <p class="terminal-subtitle">Hermes 風格重排版：上方單列導航、中央主視圖、右側即時市場與指標，將掃描同新聞放入同一套工作台節奏。</p>
+          <div class="badge">NQ DAY TRADING STUDIO</div>
+          <h1 class="hermes-title">交易訊號監控工作室</h1>
+          <p class="terminal-subtitle">集中監控 Nasdaq 動能、候選買賣訊號、相關新聞與市場背景。所有訊號僅作研究參考，不構成交易建議。</p>
         </div>
         <div class="hero-summary hermes-hero-summary">
           <div class="mini"><div class="k">最佳做多</div><div class="v" id="bestLongTicker">--</div></div>
@@ -323,7 +323,7 @@
               <span class="small">永久保存到本機，用 prompt 貼一次就得</span>
             </button>
             <button class="menu-btn" id="changeFinnhubKeyBtn">
-              更改 minishare 授權碼（新聞）
+              更改 TTShare 授權碼（新聞）
               <span class="small">影響新聞頁同股票卡消息彈窗</span>
             </button>
             <button class="menu-btn" id="openWatchlistModal">
@@ -372,23 +372,24 @@
 
       <div class="modal-grid">
         <section class="card modal-section" id="modalSectionKeys">
-          <h2 class="section-title">Keys（本機永久保存）</h2>
+          <h2 class="section-title">API Credentials</h2>
+          <div class="subtext">TTShare 新聞與日線授權碼只暫存於本分頁，關閉分頁即清除；目前 TTShare HTTP 連線不加密，請勿在公共網絡輸入。其他 API 設定沿用各自儲存方式。</div>
           <div class="form-grid">
             <div>
               <label for="polygonKey">Massive / Polygon 代理 Key（本機模式）</label>
               <input id="polygonKey" type="password" placeholder="只供 localhost / 本機模式使用" />
             </div>
             <div>
-              <label for="finnhubKey">minishare 授權碼（用於新聞快訊 / 長新聞）</label>
-              <input id="finnhubKey" type="password" placeholder="貼入 minishare 授權碼（用於新聞頁與股票消息）" />
+              <label for="finnhubKey">TTShare 新聞授權碼（news / major_news）</label>
+              <input id="finnhubKey" type="password" autocomplete="off" placeholder="只在本分頁暫存；關閉分頁即清除" />
             </div>
             <div>
               <label for="minishareRtUsKey">minishare 授權碼（用於美股實時行情 `rt_us_k`）</label>
               <input id="minishareRtUsKey" type="password" placeholder="貼入美股實時行情產品授權碼" />
             </div>
             <div>
-              <label for="minishareUsDailyKey">minishare 授權碼（用於美股日線 `us_daily_ms`）</label>
-              <input id="minishareUsDailyKey" type="password" placeholder="貼入美股日線產品授權碼" />
+              <label for="minishareUsDailyKey">TTShare 美股日線授權碼（us_daily）</label>
+              <input id="minishareUsDailyKey" type="password" autocomplete="off" placeholder="只在本分頁暫存；關閉分頁即清除" />
             </div>
           </div>
           <div class="button-row">
@@ -406,7 +407,7 @@
             <button class="primary" id="modalRunBtn">更新數據</button>
           </div>
           <div class="subtext" style="margin-top:10px;">
-            建議先放 10-30 隻。依家會拉 Massive / Polygon 價格趨勢，同時接入 minishare 新聞快訊 / 長新聞。
+            建議先放 10-30 隻。依家會拉 Massive / Polygon 價格趨勢，新聞與美股日線透過 TTShare 授權碼查詢。
           </div>
         </section>
 

@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Trading Office</title>
+  <style>
+    :root {
+      --ink: #dce7df;
+      --muted: #7f9186;
+      --gold: #d7b56d;
+      --green: #56d68a;
+      --red: #f07b77;
+      --blue: #72a7dd;
+      --panel: #111710;
+      --panel-2: #171e18;
+      --line: #2a382d;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(87, 133, 98, .12), transparent 28%),
+        #090c09;
+      font-family: Inter, "Noto Sans HK", "PingFang HK", "Microsoft JhengHei", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .office-shell {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 230px minmax(520px, 1fr) 320px;
+      grid-template-rows: 58px minmax(0, 1fr);
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: #10150f;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 214px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #4f6653;
+      background: #1b271b;
+      color: var(--gold);
+      font-weight: 900;
+      box-shadow: 0 0 18px rgba(86, 214, 138, .08);
+    }
+
+    .brand-name { font-size: 13px; font-weight: 900; letter-spacing: .08em; }
+    .market-clock { color: var(--muted); font-size: 12px; font-family: monospace; }
+
+    .top-actions { display: flex; gap: 8px; }
+    .top-actions button,
+    .run-button {
+      min-height: 36px;
+      border: 1px solid #3a493d;
+      border-radius: 4px;
+      color: var(--ink);
+      background: #171d16;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .top-actions button.active,
+    .run-button {
+      border-color: #839665;
+      background: #26331f;
+    }
+
+    .left-panel,
+    .right-panel {
+      min-height: 0;
+      background: #0e130f;
+      border-right: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .right-panel {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    .panel-head {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      color: #9dac9f;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .agent-list { padding: 8px; }
+    .agent-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 9px;
+      align-items: center;
+      min-height: 62px;
+      margin-bottom: 7px;
+      padding: 8px;
+      border: 1px solid #29352c;
+      border-radius: 4px;
+      background: #131913;
+    }
+
+    .agent-card.active {
+      border-color: #627c66;
+      background: #192219;
+    }
+
+    .agent-avatar {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #435447;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.06), transparent),
+        #202920;
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .agent-card strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .agent-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .task-stack { margin: 10px 12px; }
+    .task-title {
+      margin-bottom: 7px;
+      color: #87968a;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .task-row {
+      display: grid;
+      grid-template-columns: 14px 1fr;
+      gap: 7px;
+      min-height: 30px;
+      color: #aab6ac;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .task-check {
+      width: 12px;
+      height: 12px;
+      margin-top: 2px;
+      border: 1px solid #526257;
+      border-radius: 2px;
+    }
+    .task-row.done .task-check { background: var(--green); border-color: var(--green); }
+    .task-row.done { color: #708176; }
+
+    .scene-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #0b0f0c;
+    }
+
+    .scene-grid {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(119, 145, 123, .075) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(119, 145, 123, .075) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .office-floor {
+      position: absolute;
+      inset: 26px 28px 38px;
+      border: 1px solid #354238;
+      background:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px),
+        #151a15;
+      background-size: 64px 64px;
+      box-shadow: inset 0 0 80px rgba(0,0,0,.32);
+    }
+
+    .wall-line {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      top: 26px;
+      height: 8px;
+      background: #202920;
+      border: 1px solid #354238;
+    }
+
+    .market-board {
+      position: absolute;
+      top: 55px;
+      left: 50%;
+      width: min(760px, calc(100% - 64px));
+      min-height: 168px;
+      transform: translateX(-50%);
+      border: 1px solid #3c4d40;
+      background: #0b100c;
+      box-shadow: 0 8px 24px rgba(0,0,0,.22);
+      padding: 10px;
+    }
+
+    .board-label {
+      color: #77877b;
+      font-size: 9px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .board-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .board-cell {
+      min-width: 0;
+      min-height: 42px;
+      overflow: hidden;
+      padding: 2px 5px;
+      border: 1px solid #263329;
+      background: #121912;
+      font-family: monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .board-cell.selected { border-color: #9c8955; background: #1b2117; }
+    .board-cell .symbol { display: block; color: #d7e0d8; font-size: 10px; font-weight: 900; }
+    .board-cell .quote-price { display: block; margin-top: 2px; font-size: 9px; }
+    .board-cell .quote-change { display: block; margin-top: 1px; font-size: 8px; white-space: nowrap; }
+    .board-cell .quote-state { display: none; }
+    .board-cell.up strong { color: var(--green); }
+    .board-cell.down strong { color: var(--red); }
+    .board-actions { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .data-stamp { color:#738176; font:9px monospace; }
+    .mini-action { border:1px solid #435346; border-radius:3px; background:#172018; color:#b8c5ba; padding:5px 8px; font-size:9px; }
+
+    .trade-plan {
+      position:absolute;
+      z-index:3;
+      top:238px;
+      left:50%;
+      width:min(760px, calc(100% - 64px));
+      transform:translateX(-50%);
+      border:1px solid #344237;
+      background:rgba(12,17,13,.97);
+      box-shadow:0 8px 24px rgba(0,0,0,.2);
+      padding:10px;
+    }
+    .plan-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .plan-heading strong { color:#dce7df; font-size:11px; letter-spacing:.06em; }
+    .plan-heading select { border:1px solid #3c4d40; background:#121912; color:#dce7df; padding:5px 7px; font-size:10px; }
+    .plan-status { color:#7f9186; font-size:9px; }
+    .levels-table { width:100%; border-collapse:collapse; font:10px monospace; }
+    .levels-table th,.levels-table td { border-top:1px solid #263329; padding:6px 5px; text-align:right; }
+    .levels-table th:first-child,.levels-table td:first-child { text-align:left; }
+    .levels-table th { color:#77877b; font:9px Inter,sans-serif; font-weight:600; }
+    .levels-table .long { color:var(--green); }
+    .levels-table .short { color:var(--red); }
+    .option-picks { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+    .option-pick { min-width:0; border:1px solid #263329; padding:7px; background:#111711; }
+    .option-pick b { display:block; font-size:9px; color:#9dac9f; margin-bottom:4px; }
+    .option-pick span { display:block; color:#dce7df; font:10px monospace; overflow-wrap:anywhere; }
+    .data-disclaimer { margin-top:7px; color:#68776c; font-size:8px; line-height:1.35; }
+
+    .settings-overlay { position:fixed; inset:0; z-index:30; display:none; place-items:center; padding:20px; background:rgba(0,0,0,.72); }
+    .settings-overlay.show { display:grid; }
+    .settings-card { width:min(480px,100%); max-height:calc(100vh - 40px); overflow:auto; padding:16px; border:1px solid #425345; background:#111710; box-shadow:0 16px 48px rgba(0,0,0,.5); }
+    .settings-card h2 { margin:0 0 8px; font-size:16px; }
+    .settings-card p { margin:0 0 14px; color:#94a397; font-size:11px; line-height:1.5; }
+    .settings-card label { display:block; margin:10px 0 5px; color:#abb7ad; font-size:10px; }
+    .settings-card input, .settings-card select { width:100%; border:1px solid #344538; background:#151b16; color:var(--ink); padding:9px; font-size:11px; }
+    .settings-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+    .settings-actions button { padding:8px 12px; border:1px solid #465849; background:#1b241d; color:var(--ink); font-size:11px; }
+
+    .desk-zone {
+      position: absolute;
+      width: 180px;
+      height: 128px;
+    }
+    .desk-zone.master { left: calc(50% - 90px); bottom: auto; top: 460px; }
+    .desk-zone.left { left: 10%; bottom: 150px; }
+    .desk-zone.right { right: 10%; bottom: 150px; }
+
+    .desk-zone::after {
+      content: "";
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 18px;
+      height: 18px;
+      border: 1px solid #4a564b;
+      background: #262d26;
+      box-shadow: 0 7px 0 #11150f, 0 10px 18px rgba(0,0,0,.28);
+    }
+
+    .monitor {
+      position: absolute;
+      z-index: 4;
+      left: 42px;
+      top: 22px;
+      width: 96px;
+      height: 62px;
+      border: 7px solid #202620;
+      outline: 1px solid #4c5a4e;
+      background:
+        linear-gradient(135deg, rgba(86,214,138,.08), transparent),
+        repeating-linear-gradient(0deg, #0b140d 0 4px, #0d1910 4px 5px);
+      box-shadow: 0 5px 14px rgba(0,0,0,.35);
+    }
+
+    .monitor::after {
+      content: "";
+      position: absolute;
+      left: 41px;
+      bottom: -18px;
+      width: 10px;
+      height: 12px;
+      background: #3a433a;
+    }
+
+    .desk-label {
+      position: absolute;
+      z-index: 8;
+      left: 50%;
+      top: 8px;
+      transform: translateX(-50%);
+      min-width: 96px;
+      padding: 5px 7px;
+      border: 1px solid #566957;
+      background: #111711;
+      color: #cbd8cd;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .06em;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+    }
+
+    .chair {
+      position: absolute;
+      z-index: 6;
+      left: 62px;
+      bottom: 0;
+      width: 56px;
+      height: 48px;
+      border: 1px solid #465448;
+      border-radius: 5px 5px 12px 12px;
+      background: #242d26;
+      box-shadow: 0 7px 0 #151915;
+    }
+    .chair::before,
+    .chair::after {
+      content: "";
+      position: absolute;
+      bottom: -10px;
+      width: 6px;
+      height: 12px;
+      background: #4c5a4e;
+    }
+    .chair::before { left: 8px; transform: rotate(18deg); }
+    .chair::after { right: 8px; transform: rotate(-18deg); }
+
+    .agent-body {
+      position: absolute;
+      z-index: 7;
+      left: 67px;
+      bottom: 38px;
+      width: 46px;
+      height: 56px;
+      border: 1px solid #62705f;
+      border-radius: 15px 15px 8px 8px;
+      background: #2b382d;
+      transition: transform .35s ease;
+    }
+    .agent-body::before {
+      content: "";
+      position: absolute;
+      left: 10px;
+      top: -20px;
+      width: 24px;
+      height: 24px;
+      border: 2px solid #788778;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 35%, #8b9a8c 0 3px, transparent 4px),
+        #1d251f;
+    }
+    .agent-body::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -20px;
+      width: 2px;
+      height: 20px;
+      background: #8b9a8c;
+      animation: typing 1s steps(2) infinite;
+    }
+
+    @keyframes typing {
+      50% { transform: translateX(7px) rotate(8deg); }
+    }
+
+    .desk-zone.thinking .agent-body { transform: translateY(-3px); }
+    .desk-zone.thinking .monitor {
+      box-shadow: 0 0 22px rgba(86,214,138,.16);
+    }
+
+    .speech {
+      position: absolute;
+      z-index: 12;
+      width: 170px;
+      padding: 8px 9px;
+      border: 1px solid #526456;
+      border-radius: 4px;
+      background: #ecf2e9;
+      color: #1b251d;
+      font-size: 10px;
+      line-height: 1.4;
+      box-shadow: 0 8px 24px rgba(0,0,0,.32);
+      opacity: 0;
+      transform: translateY(5px);
+      transition: .25s ease;
+    }
+    .speech.show { opacity: 1; transform: translateY(0); }
+    .desk-zone.left .speech { left: -30px; top: -38px; }
+    .desk-zone.right .speech { right: -30px; top: -38px; }
+    .desk-zone.master .speech { left: 5px; top: -52px; }
+
+    .right-panel { display: grid; grid-template-rows: 42px 166px minmax(220px, 1fr) 64px; }
+    .signal-box,
+    .master-box,
+    .log-box { border-bottom: 1px solid var(--line); }
+
+    .signal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px;
+    }
+    .signal-card {
+      min-height: 58px;
+      padding: 9px;
+      border: 1px solid #2c392f;
+      background: #131913;
+      border-radius: 3px;
+    }
+    .signal-card .label { color: var(--muted); font-size: 9px; text-transform: uppercase; }
+    .signal-card strong { display: block; margin-top: 7px; font-family: monospace; font-size: 15px; }
+    .signal-card.buy strong { color: var(--green); }
+    .signal-card.sell strong { color: var(--red); }
+    .signal-card.rate { grid-column: 1 / -1; min-height: 66px; padding: 7px 9px; }
+    .direction-chart { display: grid; gap: 4px; margin-top: 5px; }
+    .direction-row {
+      display: grid;
+      grid-template-columns: 22px 38px minmax(0, 1fr) 38px;
+      align-items: center;
+      gap: 5px;
+      font: 9px monospace;
+    }
+    .direction-horizon { color: var(--muted); }
+    .direction-up-label { color: var(--green); text-align: right; }
+    .direction-down-label { color: var(--red); }
+    .direction-track {
+      display: flex;
+      height: 7px;
+      overflow: hidden;
+      border-radius: 5px;
+      background: #273128;
+    }
+    .direction-track span { height: 100%; transition: width .25s ease; }
+    .direction-up-fill { background: var(--green); }
+    .direction-flat-fill { background: #647064; }
+    .direction-down-fill { background: var(--red); }
+    .signal-card.rate small { display: block; margin-top: 3px; color: var(--muted); font-size: 8px; }
+
+    .master-box {
+      padding: 12px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .master-verdict {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 4px 0 12px;
+    }
+    .master-verdict strong { color: var(--gold); font-size: 24px; }
+    .master-verdict span { color: var(--muted); font-size: 10px; }
+    .reason-list {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: #abb7ad;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+    .reason-list li {
+      padding-left: 10px;
+      border-left: 2px solid #536757;
+    }
+
+    .log-box {
+      border-bottom: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .log-feed {
+      height: 105px;
+      overflow: auto;
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 10px;
+      line-height: 1.55;
+      color: #819087;
+    }
+    .log-feed div { border-bottom: 1px solid rgba(255,255,255,.025); }
+
+    .chat-feed {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+    }
+    .chat-message {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: start;
+    }
+    .chat-avatar {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #4b5d4e;
+      background: #1b231c;
+      color: var(--gold);
+      font-size: 8px;
+      font-weight: 900;
+    }
+    .chat-bubble {
+      min-width: 0;
+      padding: 8px 9px;
+      border: 1px solid #2d3a30;
+      border-radius: 3px;
+      background: #141a15;
+      color: #b8c4ba;
+      font-size: 11px;
+      line-height: 1.42;
+    }
+    .chat-message.has-tooltip .chat-bubble { cursor: help; }
+    .text-positive { color: var(--green); font-weight: 800; }
+    .text-negative { color: var(--red); font-weight: 800; }
+    .text-caution { color: var(--gold); font-weight: 800; }
+    .text-neutral { color: #aab5ac; font-weight: 700; }
+    .chat-name {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      color: #e1e8e2;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .chat-name time {
+      color: #718076;
+      font-size: 8px;
+      font-weight: 500;
+    }
+    .chat-compose {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr) 44px;
+      gap: 7px;
+      padding: 9px 10px;
+      border-top: 1px solid var(--line);
+      background: #101510;
+    }
+    .chat-target {
+      height: 44px;
+      border: 1px solid #4f6152;
+      border-radius: 3px;
+      background: #1b241d;
+      color: #dce7df;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .chat-compose input {
+      min-width: 0;
+      height: 44px;
+      border: 1px solid #344538;
+      border-radius: 3px;
+      background: #151b16;
+      color: var(--ink);
+      padding: 0 10px;
+      font-size: 11px;
+    }
+    .chat-send {
+      height: 44px;
+      border: 1px solid #657a68;
+      border-radius: 3px;
+      background: #263328;
+      color: #dfe7e0;
+      font-size: 18px;
+    }
+
+    .mobile-note { display: none; }
+
+    @media (max-width: 980px) {
+      body { overflow: auto; }
+      .office-shell {
+        min-width: 760px;
+        grid-template-columns: 190px minmax(420px, 1fr) 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="office-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">AI</div>
+        <div>
+          <div class="brand-name">VIRTUAL TRADING OFFICE</div>
+          <div class="market-clock" id="marketClock">US EQUITIES --:--:--</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="active" id="viewButton">OFFICE</button>
+        <button type="button" id="briefButton">BRIEF</button>
+        <button type="button" id="stockPickButton">選股推薦</button>
+        <button type="button" id="dataSettingsButton">DATA SETTINGS</button>
+        <button type="button" id="refreshMarketButton">REFRESH</button>
+        <button type="button" id="clearButton">CLEAR LOG</button>
+      </div>
+    </header>
+
+    <aside class="left-panel">
+      <div class="panel-head">
+        <span>AI TEAM / 3</span>
+        <span><i class="status-dot"></i>ONLINE</span>
+      </div>
+      <div class="agent-list">
+        <div class="agent-card active" data-agent="master">
+          <div class="agent-avatar">MASTER</div>
+          <div><strong>大師</strong><span>最終裁決<br>獨立思考</span></div>
+        </div>
+        <div class="agent-card" data-agent="left">
+          <div class="agent-avatar">LEFT</div>
+          <div><strong>左一</strong><span>資料收集<br>統一分析</span></div>
+        </div>
+        <div class="agent-card" data-agent="right">
+          <div class="agent-avatar">RIGHT</div>
+          <div><strong>右一</strong><span>市場監視<br>SMC / ICT 計算</span></div>
+        </div>
+      </div>
+      <div class="task-stack">
+        <div class="task-title">工作流程</div>
+        <div class="task-row done"><div class="task-check"></div><div>建立虛擬辦公室</div></div>
+        <div class="task-row" id="taskCollect"><div class="task-check"></div><div>左一收集市場資料</div></div>
+        <div class="task-row" id="taskAnalyze"><div class="task-check"></div><div>右一分析 KEY LEVEL</div></div>
+        <div class="task-row" id="taskDecision"><div class="task-check"></div><div>大師作出最終判決</div></div>
+      </div>
+      <div style="padding:12px">
+        <button class="run-button" id="runButton" type="button" style="width:100%">開始 AI 工作流程</button>
+      </div>
+    </aside>
+
+    <main class="scene-wrap" id="scene">
+      <div class="scene-grid"></div>
+      <div class="office-floor"></div>
+      <div class="wall-line"></div>
+
+      <section class="market-board">
+        <div class="board-actions">
+          <div class="board-label">US EQUITIES / 15 SYMBOLS · ALPACA QUOTES · TTShare NEWS / DAILY</div>
+          <span class="data-stamp" id="marketDataState">未連接行情</span>
+        </div>
+        <div class="board-row" id="stockGrid">
+          <div class="board-cell selected" data-symbol="INTC"><span class="symbol">INTC</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="XOM"><span class="symbol">XOM</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="ARM"><span class="symbol">ARM</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="NVDA"><span class="symbol">NVDA</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="BB"><span class="symbol">BB</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="AAPL"><span class="symbol">AAPL</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="MSFT"><span class="symbol">MSFT</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="AMZN"><span class="symbol">AMZN</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="GOOGL"><span class="symbol">GOOGL</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="META"><span class="symbol">META</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="TSLA"><span class="symbol">TSLA</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="AMD"><span class="symbol">AMD</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="AVGO"><span class="symbol">AVGO</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="PLTR"><span class="symbol">PLTR</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+          <div class="board-cell" data-symbol="JPM"><span class="symbol">JPM</span><span class="quote-price">--</span><span class="quote-change">--</span><span class="quote-state">等待行情</span></div>
+        </div>
+      </section>
+
+      <section class="trade-plan">
+        <div class="plan-heading">
+          <strong id="planTitle">INTC · LEVELS & OPTIONS</strong>
+          <select id="expiryRange" aria-label="期權到期範圍">
+            <option value="14-30">14–30 日到期</option>
+          </select>
+        </div>
+        <div class="plan-status" id="planStatus">等待即時報價與日線資料；未取得資料時不產生價位。</div>
+        <table class="levels-table">
+          <thead><tr><th>方向</th><th>觸發價</th><th>止損</th><th>TP1</th><th>TP2</th></tr></thead>
+          <tbody>
+            <tr class="long"><td>做多</td><td id="longEntry">--</td><td id="longStop">--</td><td id="longTp1">--</td><td id="longTp2">--</td></tr>
+            <tr class="short"><td>做空</td><td id="shortEntry">--</td><td id="shortStop">--</td><td id="shortTp1">--</td><td id="shortTp2">--</td></tr>
+          </tbody>
+        </table>
+        <div class="option-picks">
+          <div class="option-pick"><b>CALL · INDICATIVE · 14–30 DTE</b><span id="callOption">等待期權鏈</span></div>
+          <div class="option-pick"><b>PUT · INDICATIVE · 14–30 DTE</b><span id="putOption">等待期權鏈</span></div>
+        </div>
+        <div class="data-disclaimer">免費股票行情只來自 IEX 單一交易所；期權為 indicative 指示性報價，不是 OPRA 全市場可成交報價。技術價位只是日線區間／ATR 參考，不是交易指令；期權可能全數損失。</div>
+      </section>
+
+      <div class="desk-zone left" id="leftDesk">
+        <div class="speech" id="leftSpeech">正在收集價格、新聞與成交量資料。</div>
+        <div class="desk-label">LEFT-01 / 左一</div>
+        <div class="monitor"></div>
+        <div class="chair"></div>
+        <div class="agent-body"></div>
+      </div>
+
+      <div class="desk-zone master" id="masterDesk">
+        <div class="speech" id="masterSpeech">等待兩位分析員提交結論。</div>
+        <div class="desk-label">MASTER / 大師</div>
+        <div class="monitor"></div>
+        <div class="chair"></div>
+        <div class="agent-body"></div>
+      </div>
+
+      <div class="desk-zone right" id="rightDesk">
+        <div class="speech" id="rightSpeech">正在計算 OTE、POI、BSL、SSL。</div>
+        <div class="desk-label">RIGHT-01 / 右一</div>
+        <div class="monitor"></div>
+        <div class="chair"></div>
+        <div class="agent-body"></div>
+      </div>
+    </main>
+
+    <aside class="right-panel">
+      <div class="panel-head">
+        <span>TEAM CHAT</span>
+        <span id="scanState">STANDBY</span>
+      </div>
+      <div class="signal-box">
+        <div class="signal-grid">
+          <div class="signal-card">
+            <div class="label">Bias</div>
+            <strong id="biasValue">--</strong>
+          </div>
+          <div class="signal-card">
+            <div class="label">Conf.</div>
+            <strong id="confidenceValue">--</strong>
+          </div>
+          <div class="signal-card rate">
+            <div class="label">2–4 週歷史升跌率</div>
+            <div class="direction-chart">
+              <div class="direction-row">
+                <span class="direction-horizon">2週</span>
+                <span class="direction-up-label">↑ <span id="twoWeekUpValue">--%</span></span>
+                <div class="direction-track" id="twoWeekTrack" role="img" aria-label="2週歷史升跌率">
+                  <span class="direction-up-fill" id="twoWeekUpBar"></span>
+                  <span class="direction-flat-fill" id="twoWeekFlatBar"></span>
+                  <span class="direction-down-fill" id="twoWeekDownBar"></span>
+                </div>
+                <span class="direction-down-label">↓ <span id="twoWeekDownValue">--%</span></span>
+              </div>
+              <div class="direction-row">
+                <span class="direction-horizon">4週</span>
+                <span class="direction-up-label">↑ <span id="fourWeekUpValue">--%</span></span>
+                <div class="direction-track" id="fourWeekTrack" role="img" aria-label="4週歷史升跌率">
+                  <span class="direction-up-fill" id="fourWeekUpBar"></span>
+                  <span class="direction-flat-fill" id="fourWeekFlatBar"></span>
+                  <span class="direction-down-fill" id="fourWeekDownBar"></span>
+                </div>
+                <span class="direction-down-label">↓ <span id="fourWeekDownValue">--%</span></span>
+              </div>
+            </div>
+            <small id="directionRateNote">過去一年滾動收市比例，非預測</small>
+          </div>
+        </div>
+      </div>
+      <div class="chat-feed" id="chatFeed">
+        <div class="chat-message">
+          <div class="chat-avatar">MASTER</div>
+          <div class="chat-bubble">
+            <div class="chat-name"><span>大師</span><time>主席位</time></div>
+            準備開始。左一負責資料，右一負責市場結構，我負責最終裁決。
+          </div>
+        </div>
+        <div class="chat-message">
+          <div class="chat-avatar">LEFT</div>
+          <div class="chat-bubble">
+            <div class="chat-name"><span>左一</span><time>待命</time></div>
+            已準備收集行情、新聞與成交量。
+          </div>
+        </div>
+        <div class="chat-message">
+          <div class="chat-avatar">RIGHT</div>
+          <div class="chat-bubble">
+            <div class="chat-name"><span>右一</span><time>待命</time></div>
+            已準備監視 SMC / ICT KEY LEVEL。
+          </div>
+        </div>
+      </div>
+      <div class="chat-compose">
+        <select class="chat-target" id="chatTarget" aria-label="聊天對象">
+          <option value="MASTER">大師</option>
+          <option value="TEAM">全體</option>
+        </select>
+        <input id="chatInput" type="text" maxlength="240" placeholder="直接向大師提問或要求獨立分析…" />
+        <button class="chat-send" id="chatSend" type="button" aria-label="Send">↗</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="settings-overlay" id="dataSettings">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="dataSettingsTitle">
+      <h2 id="dataSettingsTitle">行情、新聞與期權數據設定</h2>
+      <p>股票報價與期權仍使用 Alpaca；免費 Basic 股票報價採 IEX，期權採 indicative 指示性行情。TTShare 提供新聞及美股日線，日線有 TTShare 授權碼時優先使用。所有 credentials 只存在此分頁的 sessionStorage。TTShare 目前使用未加密 HTTP，請勿在公共網絡輸入授權碼。</p>
+      <label for="alpacaEnvironment">Alpaca account environment</label>
+      <select id="alpacaEnvironment">
+        <option value="paper">Paper</option>
+        <option value="live">Live</option>
+      </select>
+      <label for="alpacaKeyId">Alpaca API Key ID</label>
+      <input id="alpacaKeyId" type="password" autocomplete="off" placeholder="從 Alpaca Dashboard 複製 Key ID" />
+      <label for="alpacaSecret">Alpaca API Secret</label>
+      <input id="alpacaSecret" type="password" autocomplete="off" placeholder="從 Alpaca Dashboard 複製 Secret" />
+      <label for="ttshareNewsAuthCode">TTShare 新聞授權碼（news / major_news）</label>
+      <input id="ttshareNewsAuthCode" type="password" autocomplete="off" placeholder="只存在此分頁；關閉分頁即清除" />
+      <label for="ttshareDailyAuthCode">TTShare 美股日線授權碼（us_daily）</label>
+      <input id="ttshareDailyAuthCode" type="password" autocomplete="off" placeholder="有設定時優先使用 TTShare 日線" />
+      <div class="settings-actions">
+        <button type="button" id="cancelDataSettings">取消</button>
+        <button type="button" id="saveDataSettings">儲存並連接</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const runButton = $("runButton");
+    const stockPickButton = $("stockPickButton");
+    let running = false;
+    let recommending = false;
+    const masterMemory = [];
+    let lastIndependentThought = "";
+    const SYMBOLS = ["INTC", "XOM", "ARM", "NVDA", "BB", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AMD", "AVGO", "PLTR", "JPM"];
+    const ALPACA_KEY_ID = "aiOfficeAlpacaKeyId";
+    const ALPACA_SECRET = "aiOfficeAlpacaSecret";
+    const ALPACA_ENVIRONMENT = "aiOfficeAlpacaEnvironment";
+    const TTSHARE_NEWS_AUTH = "dashboardTTShareNewsAuthCode";
+    const TTSHARE_DAILY_AUTH = "dashboardTTShareDailyAuthCode";
+    const quoteCache = new Map();
+    const dailyCache = new Map();
+    const levelsCache = new Map();
+    const optionsCache = new Map();
+    const newsCache = new Map();
+    let selectedSymbol = "INTC";
+    let refreshInProgress = false;
+    let liveRefreshTimer = null;
+    let quoteFailureCount = 0;
+    let nextQuoteRetryAt = 0;
+    let optionsRefreshTimer = null;
+
+    function savedKey(key) {
+      try {
+        return sessionStorage.getItem(key) || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function alpacaCredentials() {
+      return { keyId: savedKey(ALPACA_KEY_ID), secret: savedKey(ALPACA_SECRET) };
+    }
+
+    async function alpacaRequest(path) {
+      const { keyId, secret } = alpacaCredentials();
+      if (!keyId || !secret) throw new Error("Alpaca API credentials 未設定");
+      const response = await fetch(`https://data.alpaca.markets${path}`, {
+        headers: {
+          "APCA-API-KEY-ID": keyId,
+          "APCA-API-SECRET-KEY": secret,
+          "Accept": "application/json"
+        }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(`${response.status} ${payload?.message || payload?.code || "Alpaca request failed"}`);
+      }
+      return payload;
+    }
+
+    async function ttshareRequest(apiName, authCode, params = {}) {
+      if (!authCode) throw new Error("TTShare auth code 未設定");
+      const response = await fetch("/api/ttshare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ api_name: apiName, auth_code: authCode, params })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || Number(payload?.code) !== 0) {
+        const detail = payload?.msg || payload?.message || payload?.error || `${apiName} HTTP ${response.status}`;
+        throw new Error(`TTShare ${apiName}: ${detail}`);
+      }
+      return payload;
+    }
+
+    function extractTTShareRows(payload) {
+      const fields = Array.isArray(payload?.data?.fields) ? payload.data.fields : [];
+      const items = Array.isArray(payload?.data?.items) ? payload.data.items : [];
+      return items.map(row => {
+        if (!Array.isArray(row)) return row;
+        const mapped = {};
+        fields.forEach((field, index) => { mapped[field] = row[index]; });
+        return mapped;
+      });
+    }
+
+    function normalizeTTShareBars(payload) {
+      return extractTTShareRows(payload).map(row => {
+        const rawDate = String(row?.trade_date || row?.date || "").trim();
+        const date = /^\d{8}$/.test(rawDate)
+          ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}T00:00:00Z`
+          : /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? `${rawDate}T00:00:00Z` : rawDate;
+        return {
+          date,
+          open: Number(row?.open || 0),
+          high: Number(row?.high || 0),
+          low: Number(row?.low || 0),
+          close: Number(row?.close || 0)
+        };
+      }).filter(bar => bar.date && Number.isFinite(new Date(bar.date).getTime()) && bar.close > 0)
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }
+
+    async function fetchTTShareDailyBars(symbol) {
+      const payload = await ttshareRequest("us_daily", savedKey(TTSHARE_DAILY_AUTH), {
+        ts_code: symbol,
+        start_date: easternDate(-365).replace(/-/g, ""),
+        end_date: easternDate().replace(/-/g, "")
+      });
+      return normalizeTTShareBars(payload);
+    }
+
+    async function fetchAlpacaDailyBars(symbols) {
+      const symbolList = Array.isArray(symbols) ? symbols : [symbols];
+      const params = new URLSearchParams({
+        symbols: symbolList.join(","),
+        timeframe: "1Day",
+        start: `${easternDate(-365)}T00:00:00Z`,
+        end: `${easternDate()}T23:59:59Z`,
+        limit: "500",
+        feed: "iex",
+        sort: "asc"
+      });
+      const payload = await alpacaRequest(`/v2/stocks/bars?${params}`);
+      return Object.fromEntries(symbolList.map(symbol => [
+        symbol,
+        (payload.bars?.[symbol] || []).map(bar => ({
+          date: bar.t,
+          open: Number(bar.o || 0),
+          high: Number(bar.h || 0),
+          low: Number(bar.l || 0),
+          close: Number(bar.c || 0)
+        })).filter(bar => bar.date && bar.close > 0)
+      ]));
+    }
+
+    async function fetchDailyBars(symbol) {
+      if (savedKey(TTSHARE_DAILY_AUTH)) return fetchTTShareDailyBars(symbol);
+      const barsBySymbol = await fetchAlpacaDailyBars(symbol);
+      return barsBySymbol[symbol] || [];
+    }
+
+    function formatTTShareDateTime(date) {
+      const pad = value => String(value).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function normalizeTTShareNews(row, isMajor) {
+      const content = String(row?.content || "").trim();
+      const title = String(row?.title || "").trim();
+      return {
+        headline: title || content.slice(0, 100) || "無標題",
+        source: String(row?.src || (isMajor ? "TTShare 長新聞" : "TTShare 快訊")).trim(),
+        timestamp: apiDate(isMajor ? row?.pub_time : row?.datetime),
+        text: content
+      };
+    }
+
+    async function fetchTTShareNews(symbol) {
+      const authCode = savedKey(TTSHARE_NEWS_AUTH);
+      if (!authCode) return { articles: [], warning: "未設定 TTShare 新聞授權碼" };
+      const cached = newsCache.get(symbol);
+      if (cached && Date.now() - cached.receivedAt < 5 * 60 * 1000) return cached.data;
+      const end = formatTTShareDateTime(new Date());
+      const start = formatTTShareDateTime(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
+      const [quickResult, majorResult] = await Promise.allSettled([
+        ttshareRequest("news", authCode, {
+          start_date: start, end_date: end, limit: 60, offset: 0,
+          fields: "datetime,content,src"
+        }),
+        ttshareRequest("major_news", authCode, { start_date: start, end_date: end })
+      ]);
+      const warnings = [];
+      if (quickResult.status === "rejected") warnings.push(`快訊：${String(quickResult.reason?.message || quickResult.reason)}`);
+      if (majorResult.status === "rejected") warnings.push(`長新聞：${String(majorResult.reason?.message || majorResult.reason)}`);
+      const quick = quickResult.status === "fulfilled"
+        ? extractTTShareRows(quickResult.value).map(row => normalizeTTShareNews(row, false))
+        : [];
+      const major = majorResult.status === "fulfilled"
+        ? extractTTShareRows(majorResult.value).map(row => normalizeTTShareNews(row, true))
+        : [];
+      const all = [...quick, ...major].filter(item => item.headline !== "無標題")
+        .sort((a, b) => (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0));
+      const symbolPattern = new RegExp(`(^|[^A-Z0-9])${symbol}($|[^A-Z0-9])`, "i");
+      const relevant = all.filter(item => symbolPattern.test(`${item.headline} ${item.text}`));
+      const data = {
+        articles: (relevant.length ? relevant : all).slice(0, 3),
+        matchedSymbol: relevant.length > 0,
+        warning: warnings.join(" · ")
+      };
+      newsCache.set(symbol, { data, receivedAt: Date.now() });
+      return data;
+    }
+
+    function classifyNewsImpact(article) {
+      const text = `${article.headline} ${article.text}`.toLowerCase();
+      const positive = /\b(?:beat(?:s|ing)?|exceed(?:s|ed)?|upgrade(?:d|s)?|raised|raise|record|growth|profit|approval|approved|contract|award|partnership|buyback|dividend|expand(?:s|ed)?|surge|rally)\b|上調|超預期|勝預期|獲批|批准|盈利|增長|創新高|回購|派息|簽約|訂單|擴張/.test(text);
+      const negative = /\b(?:miss(?:es|ed)?|downgrade(?:d|s)?|cut(?:s)?|lowered|loss|investigation|lawsuit|recall|layoffs?|weak|decline|falls?|drops?|debt|bankruptcy|fraud|sanction|warning)\b|下調|低於預期|未達預期|虧損|調查|訴訟|召回|裁員|疲弱|下跌|債務|破產|欺詐|制裁|警告/.test(text);
+      if (positive && negative) return "混合線索";
+      if (positive) return "可能偏正面";
+      if (negative) return "可能偏負面";
+      return "方向未明";
+    }
+
+    function summarizeNewsImpact(newsData, symbol) {
+      const articles = newsData.articles || [];
+      if (!articles.length) {
+        const reason = newsData.warning ? `新聞來源未能完整載入：${newsData.warning}` : "近三日沒有可用新聞";
+        return {
+          report: `新聞影響：${reason}；本次方向分析不含新聞因素。`,
+          tooltip: ""
+        };
+      }
+
+      const items = articles.map(article => ({ article, impact: classifyNewsImpact(article) }));
+      const count = impact => items.filter(item => item.impact === impact).length;
+      const scope = newsData.matchedSymbol
+        ? `${symbol} 相關新聞`
+        : `全市場新聞，未確認提及 ${symbol}`;
+      const totals = `可能偏正面 ${count("可能偏正面")} 則、可能偏負面 ${count("可能偏負面")} 則、混合 ${count("混合線索")} 則、方向未明 ${count("方向未明")} 則`;
+      const warning = newsData.warning ? ` 部分來源未載入：${newsData.warning}` : "";
+      const report = `新聞影響：${scope}；${totals}。按標題／摘要關鍵字初判，未證明價格因果。${warning} 滑鼠停留查看新聞明細。`;
+      const details = items.map(({ article, impact }, index) => {
+        const published = article.timestamp
+          ? article.timestamp.toLocaleString("zh-HK", { timeZone: "America/New_York", hour12: false })
+          : "時間未知";
+        const excerpt = (article.text || article.headline).replace(/\s+/g, " ").slice(0, 320);
+        return `${index + 1}. ${impact}｜${article.source || "來源未知"}｜美東 ${published}\n標題：${article.headline}\n摘要：${excerpt}${article.text?.length > 320 ? "…" : ""}`;
+      }).join("\n\n");
+      return {
+        report,
+        tooltip: `${scope}（新聞文字線索，不代表因果）：\n${details}`
+      };
+    }
+
+    function easternDate(offsetDays = 0) {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date());
+      const date = new Date(Date.UTC(
+        Number(parts.find(part => part.type === "year").value),
+        Number(parts.find(part => part.type === "month").value) - 1,
+        Number(parts.find(part => part.type === "day").value) + offsetDays
+      ));
+      return date.toISOString().slice(0, 10);
+    }
+
+    function apiDate(value) {
+      const text = String(value || "").trim();
+      if (!text) return null;
+      const numeric = Number(text);
+      let parsed;
+      if (Number.isFinite(numeric)) {
+        parsed = new Date(numeric > 1e15 ? numeric / 1e6 : numeric > 1e12 ? numeric : numeric * 1000);
+      } else {
+        const naive = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+        if (naive) {
+          const [year, month, day, hour, minute] = naive.slice(1, 6).map(Number);
+          const second = Number(naive[6] || 0);
+          let utc = Date.UTC(year, month - 1, day, hour, minute, second);
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const nyParts = new Intl.DateTimeFormat("en-US", {
+              timeZone: "America/New_York",
+              year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit", second: "2-digit",
+              hourCycle: "h23"
+            }).formatToParts(new Date(utc));
+            const getPart = type => Number(nyParts.find(part => part.type === type).value);
+            const representedUtc = Date.UTC(getPart("year"), getPart("month") - 1, getPart("day"), getPart("hour"), getPart("minute"), getPart("second"));
+            utc += Date.UTC(year, month - 1, day, hour, minute, second) - representedUtc;
+          }
+          parsed = new Date(utc);
+        } else {
+          parsed = new Date(text);
+        }
+      }
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    function formatPrice(value) {
+      const price = Number(value);
+      return Number.isFinite(price) && price > 0
+        ? price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : "--";
+    }
+
+    function friendlyDataError(error, provider = "行情") {
+      const message = String(error?.message || error || "").toLowerCase();
+      if (message.includes("過期") || message.includes("过期") || message.includes("expired")) return `${provider}授權碼已過期，請更新`;
+      if (message.includes("ttshare auth code")) return `未設定 TTShare ${provider}授權碼`;
+      if (message.includes("alpaca api credentials")) return "未設定 Alpaca API credentials";
+      if (message.includes("missing_auth_code") || message.includes("未設定") || message.includes("missing")) return `未設定${provider} 授權碼`;
+      if (message.includes("401") || message.includes("403") || message.includes("unauthorized") || message.includes("not authorized") || message.includes("not_authorized") || message.includes("forbidden")) return `${provider}未授權或方案未包含此數據`;
+      return `${provider}連線失敗，請檢查 API 設定及服務狀態`;
+    }
+
+    function renderQuote(symbol, quote, error = "") {
+      const card = document.querySelector(`.board-cell[data-symbol="${symbol}"]`);
+      if (!card) return;
+      const price = Number(quote?.close);
+      const pct = Number(quote?.pct_chg);
+      const priceEl = card.querySelector(".quote-price");
+      const changeEl = card.querySelector(".quote-change");
+      const stateEl = card.querySelector(".quote-state");
+      if (!Number.isFinite(price) || price <= 0) {
+        priceEl.textContent = "--";
+        changeEl.textContent = "--";
+        stateEl.textContent = error ? friendlyDataError(error, "即時行情") : "供應商未回傳";
+        return;
+      }
+      priceEl.textContent = `$${formatPrice(price)}`;
+      const previousClose = Number(quote.pre_close);
+      const changePct = Number.isFinite(pct)
+        ? pct
+        : (previousClose > 0 ? ((price / previousClose) - 1) * 100 : NaN);
+      changeEl.textContent = Number.isFinite(changePct) ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : "變幅 --";
+      changeEl.style.color = changePct > 0 ? "var(--green)" : changePct < 0 ? "var(--red)" : "var(--muted)";
+      const sourceDate = apiDate(quote.date);
+      if (!sourceDate) {
+        stateEl.textContent = "供應商時間戳未知";
+      } else {
+        const ageSeconds = Math.max(0, Math.floor((Date.now() - sourceDate.getTime()) / 1000));
+        stateEl.textContent = `美東 ${sourceDate.toLocaleTimeString("zh-HK", { hour12: false, timeZone: "America/New_York" })} · ${ageSeconds < 120 ? "新鮮" : `延遲 ${Math.floor(ageSeconds / 60)} 分`}`;
+      }
+    }
+
+    function completedDailyBars(bars) {
+      const easternTime = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/New_York",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date());
+      const hour = Number(easternTime.find(part => part.type === "hour").value);
+      const minute = Number(easternTime.find(part => part.type === "minute").value);
+      const sessionClosed = hour > 16 || (hour === 16 && minute >= 5);
+      const today = easternDate();
+      return (bars || []).filter(bar => {
+        const date = String(bar.date).slice(0, 10);
+        return date < today || (sessionClosed && date === today);
+      });
+    }
+
+    function calculateDirectionalRates(bars) {
+      const closes = completedDailyBars(bars)
+        .map(bar => Number(bar.close))
+        .filter(close => Number.isFinite(close) && close > 0);
+      const rateForHorizon = sessions => {
+        const samples = closes.length - sessions;
+        if (samples < 30) return null;
+        let up = 0;
+        let down = 0;
+        let flat = 0;
+        for (let index = 0; index < samples; index++) {
+          const change = closes[index + sessions] / closes[index] - 1;
+          if (change > 0) up++;
+          else if (change < 0) down++;
+          else flat++;
+        }
+        return {
+          samples,
+          up: Math.round(up / samples * 100),
+          down: Math.round(down / samples * 100),
+          flat: Math.round(flat / samples * 100)
+        };
+      };
+      return { twoWeek: rateForHorizon(10), fourWeek: rateForHorizon(20) };
+    }
+
+    function renderDirectionalRates(rates) {
+      const renderRow = (prefix, label, rate) => {
+        const up = $(`${prefix}UpValue`);
+        const down = $(`${prefix}DownValue`);
+        const track = $(`${prefix}Track`);
+        const upBar = $(`${prefix}UpBar`);
+        const flatBar = $(`${prefix}FlatBar`);
+        const downBar = $(`${prefix}DownBar`);
+        if (!rate) {
+          up.textContent = "--%";
+          down.textContent = "--%";
+          for (const bar of [upBar, flatBar, downBar]) bar.style.width = "0%";
+          track.setAttribute("aria-label", `${label}歷史升跌率資料不足`);
+          return;
+        }
+        up.textContent = `${rate.up}%`;
+        down.textContent = `${rate.down}%`;
+        const total = rate.up + rate.flat + rate.down || 1;
+        upBar.style.width = `${rate.up / total * 100}%`;
+        flatBar.style.width = `${rate.flat / total * 100}%`;
+        downBar.style.width = `${rate.down / total * 100}%`;
+        track.setAttribute(
+          "aria-label",
+          `${label}歷史收市升 ${rate.up}%，跌 ${rate.down}%，持平 ${rate.flat}%`
+        );
+      };
+      renderRow("twoWeek", "2週", rates?.twoWeek);
+      renderRow("fourWeek", "4週", rates?.fourWeek);
+      const sampleCount = rate => rate ? `n=${rate.samples}` : "樣本不足";
+      $("directionRateNote").textContent =
+        `約一年重疊收市樣本：2週 ${sampleCount(rates?.twoWeek)} · 4週 ${sampleCount(rates?.fourWeek)}；非預測`;
+    }
+
+    function directionalRateReport(rates) {
+      const format = (label, rate) => rate
+        ? `${label} ↑升 ${rate.up}%／↓跌 ${rate.down}%／→持平 ${rate.flat}%（n=${rate.samples}）`
+        : `${label}樣本不足`;
+      return `過去一年日線收市歷史頻率：${format("2週", rates?.twoWeek)}；${format("4週", rates?.fourWeek)}。樣本期間互相重疊，僅供歷史參考，並非未來機率保證。`;
+    }
+
+    function dailyReference(symbol) {
+      const cached = dailyCache.get(symbol);
+      if (!cached || Date.now() - cached.receivedAt >= 5 * 60 * 1000) return null;
+      const bars = completedDailyBars(cached.bars || []);
+      if (!bars.length) return null;
+      const bar = bars.at(-1);
+      return { bar, bars, source: savedKey(TTSHARE_DAILY_AUTH) ? "TTShare us_daily" : "Alpaca IEX 日線" };
+    }
+
+    function renderDailyReference(symbol) {
+      const card = document.querySelector(`.board-cell[data-symbol="${symbol}"]`);
+      const reference = dailyReference(symbol);
+      if (!card || !reference) return false;
+      const { bar, source } = reference;
+      const previous = reference.bars.at(-2);
+      const change = previous?.close > 0 ? ((bar.close / previous.close) - 1) * 100 : NaN;
+      card.querySelector(".quote-price").textContent = `$${formatPrice(bar.close)}`;
+      const changeEl = card.querySelector(".quote-change");
+      changeEl.textContent = Number.isFinite(change) ? `${change >= 0 ? "+" : ""}${change.toFixed(2)}%` : "收市";
+      changeEl.style.color = Number.isFinite(change) && change !== 0
+        ? (change > 0 ? "var(--green)" : "var(--red)")
+        : "var(--muted)";
+      card.querySelector(".quote-state").textContent = `${source} 收市 · ${String(bar.date).slice(0, 10)} · 非即時`;
+      return true;
+    }
+
+    async function refreshQuotes() {
+      const params = new URLSearchParams({ symbols: SYMBOLS.join(","), feed: "iex" });
+      const payload = await alpacaRequest(`/v2/stocks/quotes/latest?${params}`);
+      const quotes = payload.quotes || {};
+      const now = Date.now();
+      for (const symbol of SYMBOLS) {
+        const row = quotes[symbol];
+        if (!row) continue;
+        const bid = Number(row.bp || 0);
+        const ask = Number(row.ap || 0);
+        const close = bid > 0 && ask >= bid ? (bid + ask) / 2 : (ask || bid);
+        const bars = dailyCache.get(symbol)?.bars || [];
+        const today = easternDate();
+        const previousBar = [...bars].reverse().find(bar => bar.date.slice(0, 10) < today);
+        const previousClose = Number(previousBar?.close || 0);
+        const quote = {
+          symbol,
+          date: row.t,
+          close,
+          pre_close: previousClose,
+          pct_chg: previousClose > 0 ? ((close / previousClose) - 1) * 100 : NaN,
+          bid,
+          ask
+        };
+        quoteCache.set(symbol, { ...quote, receivedAt: now });
+        renderQuote(symbol, quote);
+      }
+      for (const symbol of SYMBOLS) {
+        if (!quotes[symbol]) {
+          quoteCache.delete(symbol);
+          renderQuote(symbol, null, "此輪未返回");
+          renderDailyReference(symbol);
+        }
+      }
+      const freshTimes = Object.values(quotes).map(row => apiDate(row.t)).filter(Boolean);
+      const newest = freshTimes.sort((a, b) => b.getTime() - a.getTime())[0];
+      $("marketDataState").textContent = newest
+        ? `Alpaca IEX · 美東 ${newest.toLocaleTimeString("zh-HK", { hour12: false, timeZone: "America/New_York" })} · 輪詢 ${stamp()}`
+        : `Alpaca IEX 未提供可辨識時間 · 輪詢 ${stamp()}`;
+    }
+
+    async function refreshBarsForWatchlist() {
+      const staleSymbols = SYMBOLS.filter(symbol => {
+        const cached = dailyCache.get(symbol);
+        return !cached || Date.now() - cached.receivedAt >= 5 * 60 * 1000;
+      });
+      if (!staleSymbols.length) return;
+      if (savedKey(TTSHARE_DAILY_AUTH)) {
+        await Promise.all(staleSymbols.map(async symbol => {
+          const bars = await fetchTTShareDailyBars(symbol);
+          dailyCache.set(symbol, { bars, receivedAt: Date.now() });
+        }));
+        return;
+      }
+      const barsBySymbol = await fetchAlpacaDailyBars(staleSymbols);
+      for (const symbol of staleSymbols) dailyCache.set(symbol, { bars: barsBySymbol[symbol] || [], receivedAt: Date.now() });
+    }
+
+    async function refreshDailyBars(symbol) {
+      const cached = dailyCache.get(symbol);
+      if (cached && Date.now() - cached.receivedAt < 5 * 60 * 1000) return cached.bars;
+      const bars = await fetchDailyBars(symbol);
+      dailyCache.set(symbol, { bars, receivedAt: Date.now() });
+      return bars;
+    }
+
+    function calculateLevels(symbol, quote, bars, referenceMode = "live", referenceSource = "") {
+      const price = Number(quote?.close);
+      const validBars = bars.filter(bar => bar.high > 0 && bar.low > 0 && bar.close > 0);
+      const directionRates = calculateDirectionalRates(validBars);
+      renderDirectionalRates(directionRates);
+      const quoteDate = apiDate(quote?.date);
+      const quoteAge = quoteDate ? Date.now() - quoteDate.getTime() : Infinity;
+      const staleLiveQuote = referenceMode !== "daily-close" && quoteAge > 180_000;
+      if (!Number.isFinite(price) || price <= 0 || staleLiveQuote || validBars.length < 21) {
+        const cause = validBars.length < 21
+          ? "已完成日線少於 21 個交易日"
+          : staleLiveQuote ? "報價時間超過 3 分鐘或時間戳缺失" : "缺少有效參考價";
+        $("planStatus").textContent = `${symbol}: ${cause}，未產生交易價位。`;
+        levelsCache.delete(symbol);
+        for (const id of ["longEntry","longStop","longTp1","longTp2","shortEntry","shortStop","shortTp1","shortTp2"]) $(id).textContent = "--";
+        $("biasValue").textContent = "--";
+        $("confidenceValue").textContent = "--";
+        return null;
+      }
+      const prior = validBars.slice(-21, -1);
+      const longEntry = Math.max(...prior.map(bar => bar.high));
+      const shortEntry = Math.min(...prior.map(bar => bar.low));
+      const recent = validBars.slice(-15);
+      const trueRanges = recent.slice(1).map((bar, index) => {
+        const previousClose = recent[index].close;
+        return Math.max(bar.high - bar.low, Math.abs(bar.high - previousClose), Math.abs(bar.low - previousClose));
+      });
+      const atr = trueRanges.reduce((sum, value) => sum + value, 0) / trueRanges.length;
+      const longRisk = atr;
+      const shortRisk = atr;
+      const levels = {
+        longEntry,
+        longStop: longEntry - longRisk,
+        longTp1: longEntry + longRisk * 1.5,
+        longTp2: longEntry + longRisk * 2,
+        shortEntry,
+        shortStop: shortEntry + shortRisk,
+        shortTp1: shortEntry - shortRisk * 1.5,
+        shortTp2: shortEntry - shortRisk * 2,
+        atr,
+        price,
+        directionRates,
+        referenceMode,
+        referenceSource,
+        referenceDate: String(quote?.date || "").slice(0, 10)
+      };
+      levelsCache.set(symbol, levels);
+      for (const [id, key] of [
+        ["longEntry","longEntry"],["longStop","longStop"],["longTp1","longTp1"],["longTp2","longTp2"],
+        ["shortEntry","shortEntry"],["shortStop","shortStop"],["shortTp1","shortTp1"],["shortTp2","shortTp2"]
+      ]) $(id).textContent = formatPrice(levels[key]);
+      const sma20 = validBars.slice(-20).reduce((sum, bar) => sum + bar.close, 0) / 20;
+      const sma50Bars = validBars.slice(-50);
+      const sma50 = sma50Bars.length >= 50 ? sma50Bars.reduce((sum, bar) => sum + bar.close, 0) / 50 : sma20;
+      const bullish = price > sma20 && sma20 >= sma50;
+      const bearish = price < sma20 && sma20 <= sma50;
+      $("biasValue").textContent = bullish ? "偏多" : bearish ? "偏空" : "中性";
+      $("confidenceValue").textContent = `${(bullish || bearish ? 70 : 50)}% 規則分`;
+      $("planStatus").textContent = referenceMode === "daily-close"
+        ? `${symbol} ${referenceSource} ${levels.referenceDate} 收市參考 $${formatPrice(price)} · 前20日區間 · ATR14 $${formatPrice(atr)} · 日線水平，非盤中訊號`
+        : `${symbol} 即時報價 $${formatPrice(price)} · 日線突破/跌穿 20 日區間 · ATR14 $${formatPrice(atr)} · 概念價位，等待確認`;
+      return levels;
+    }
+
+    async function fetchOptions(symbol, spot) {
+      const contractParams = new URLSearchParams({
+        root_symbol: symbol,
+        expiration_date_gte: easternDate(14),
+        expiration_date_lte: easternDate(30),
+        status: "active",
+        limit: "1000"
+      });
+      const apiHost = savedKey(ALPACA_ENVIRONMENT) === "live" ? "api.alpaca.markets" : "paper-api.alpaca.markets";
+      const { keyId, secret } = alpacaCredentials();
+      const response = await fetch(`https://${apiHost}/v2/options/contracts?${contractParams}`, {
+        headers: {
+          "APCA-API-KEY-ID": keyId,
+          "APCA-API-SECRET-KEY": secret,
+          "Accept": "application/json"
+        }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(`${response.status} ${payload?.message || payload?.code || "Alpaca contracts request failed"}`);
+      }
+      const contracts = payload.option_contracts || payload.contracts || [];
+      const currentDate = new Date(`${easternDate()}T00:00:00`);
+      const eligible = contracts.map(contract => {
+        const expiry = contract.expiration_date;
+        const expiryDate = expiry ? new Date(`${expiry}T00:00:00`) : null;
+        const dte = expiryDate ? Math.round((expiryDate - currentDate) / 86400000) : -1;
+        return { contract, expiry, dte };
+      }).filter(item => item.dte >= 14 && item.dte <= 30);
+      if (!eligible.length) throw new Error("期權 API 無 14–30 日到期合約");
+      eligible.sort((a, b) => Math.abs(a.dte - 21) - Math.abs(b.dte - 21));
+      const expiration = eligible[0].expiry;
+      const sameExpiry = eligible.filter(item => item.expiry === expiration);
+      const pick = type => {
+        const candidates = sameExpiry.filter(item => String(item.contract.type || "").toLowerCase() === type);
+        if (!candidates.length) return null;
+        candidates.sort((a, b) => {
+          return Math.abs(Number(a.contract.strike_price) - spot) - Math.abs(Number(b.contract.strike_price) - spot);
+        });
+        return candidates[0].contract;
+      };
+      const callContract = pick("call");
+      const putContract = pick("put");
+      const selectedContracts = [callContract, putContract].filter(Boolean);
+      if (!selectedContracts.length) throw new Error("14–30 日區間沒有 CALL / PUT 合約");
+      const symbols = selectedContracts.map(contract => contract.symbol).join(",");
+      const snapshots = await alpacaRequest(
+        `/v1beta1/options/snapshots/${encodeURIComponent(symbol)}?${new URLSearchParams({ symbols, feed: "indicative" })}`
+      );
+      const snapshotMap = snapshots.snapshots || {};
+      const wrap = contract => contract ? {
+        contract: snapshotMap[contract.symbol] || {},
+        details: contract,
+        expiry: contract.expiration_date
+      } : null;
+      return { call: wrap(callContract), put: wrap(putContract), expiry: expiration, dte: eligible[0].dte };
+    }
+
+    function displayOption(id, item) {
+      if (!item) {
+        $(id).textContent = "供應商未提供合約";
+        return;
+      }
+      const contract = item.contract;
+      const quote = contract.latestQuote || {};
+      const bid = Number(quote.bp ?? quote.bid_price);
+      const ask = Number(quote.ap ?? quote.ask_price);
+      const details = item.details;
+      const bidAsk = bid > 0 && ask > 0 ? ` · bid ${formatPrice(bid)} / ask ${formatPrice(ask)}` : " · 未有有效 bid/ask";
+      const quoteTime = apiDate(quote.t || quote.timestamp);
+      const timeLabel = quoteTime && !Number.isNaN(quoteTime.getTime())
+        ? ` · 美東 ${quoteTime.toLocaleTimeString("zh-HK", { hour12: false, timeZone: "America/New_York" })} · ${Date.now() - quoteTime.getTime() <= 180_000 ? "新鮮" : "報價過舊"}`
+        : " · 期權報價時間未知";
+      $(id).textContent =
+        `${details.symbol || "合約"} · strike $${formatPrice(details.strike_price)} · ${item.expiry}${bidAsk}${timeLabel}`;
+    }
+
+    async function refreshOptionChain(symbol) {
+      const underlying = quoteCache.get(symbol);
+      const spot = Number(underlying?.close);
+      const quoteDate = apiDate(underlying?.date);
+      if (!(spot > 0) || !quoteDate || Date.now() - quoteDate.getTime() > 180_000) {
+        $("callOption").textContent = "標的報價無效或已過期";
+        $("putOption").textContent = "標的報價無效或已過期";
+        return;
+      }
+      const cached = optionsCache.get(symbol);
+      if (cached && Date.now() - cached.receivedAt < 60_000) {
+        if (cached.error) {
+          $("callOption").textContent = cached.error;
+          $("putOption").textContent = cached.error;
+        } else {
+          displayOption("callOption", cached.options.call);
+          displayOption("putOption", cached.options.put);
+        }
+        return;
+      }
+      $("callOption").textContent = "載入期權鏈…";
+      $("putOption").textContent = "載入期權鏈…";
+      try {
+        const options = await fetchOptions(symbol, spot);
+        optionsCache.set(symbol, { options, receivedAt: Date.now() });
+        displayOption("callOption", options.call);
+        displayOption("putOption", options.put);
+      } catch (error) {
+        const message = friendlyDataError(error, "期權鏈");
+        optionsCache.set(symbol, { error: message, receivedAt: Date.now() });
+        $("callOption").textContent = message;
+        $("putOption").textContent = message;
+      }
+    }
+
+    async function refreshSelectedDetails() {
+      const quote = quoteCache.get(selectedSymbol);
+      if (!quote?.close) {
+        try {
+          await refreshDailyBars(selectedSymbol);
+          const reference = dailyReference(selectedSymbol);
+          if (reference) {
+            calculateLevels(
+              selectedSymbol,
+              { close: reference.bar.close, date: reference.bar.date },
+              reference.bars,
+              "daily-close",
+              reference.source
+            );
+          } else {
+            calculateLevels(selectedSymbol, null, []);
+            $("planStatus").textContent = `${selectedSymbol} 未有已完成的收市日線參考。`;
+          }
+        } catch (error) {
+          levelsCache.delete(selectedSymbol);
+          for (const id of ["longEntry","longStop","longTp1","longTp2","shortEntry","shortStop","shortTp1","shortTp2"]) $(id).textContent = "--";
+          $("biasValue").textContent = "--";
+          $("confidenceValue").textContent = "--";
+          renderDirectionalRates(null);
+          const provider = savedKey(TTSHARE_DAILY_AUTH) ? "TTShare us_daily" : "Alpaca IEX 日線";
+          $("planStatus").textContent = `${selectedSymbol} ${friendlyDataError(error, provider)}，未產生收市參考價位。`;
+        }
+        $("callOption").textContent = "期權鏈需要 Alpaca 有效報價";
+        $("putOption").textContent = "期權鏈需要 Alpaca 有效報價";
+        return;
+      }
+      try {
+        const bars = await refreshDailyBars(selectedSymbol);
+        const reference = dailyReference(selectedSymbol);
+        if (reference) {
+          calculateLevels(
+            selectedSymbol,
+            { close: reference.bar.close, date: reference.bar.date },
+            reference.bars,
+            "daily-close",
+            reference.source
+          );
+        } else {
+          calculateLevels(selectedSymbol, quote, bars);
+        }
+      } catch (error) {
+        levelsCache.delete(selectedSymbol);
+        for (const id of ["longEntry","longStop","longTp1","longTp2","shortEntry","shortStop","shortTp1","shortTp2"]) $(id).textContent = "--";
+        $("biasValue").textContent = "--";
+        $("confidenceValue").textContent = "--";
+        renderDirectionalRates(null);
+        const provider = savedKey(TTSHARE_DAILY_AUTH) ? "TTShare us_daily" : "Alpaca IEX 日線";
+        $("planStatus").textContent = `${selectedSymbol} ${friendlyDataError(error, provider)}，未產生交易價位。`;
+      }
+      await refreshOptionChain(selectedSymbol);
+    }
+
+    async function refreshAll(force = false) {
+      if (refreshInProgress) return;
+      if (!force && Date.now() < nextQuoteRetryAt) return;
+      refreshInProgress = true;
+      const dailySource = savedKey(TTSHARE_DAILY_AUTH) ? "TTShare us_daily" : "Alpaca IEX 日線";
+      $("marketDataState").textContent = `連接 Alpaca IEX 即時報價 · ${dailySource}…`;
+      let barsError = "";
+      try {
+        await refreshBarsForWatchlist();
+      } catch (error) {
+        barsError = friendlyDataError(error, dailySource);
+      }
+      try {
+        await refreshQuotes();
+        quoteFailureCount = 0;
+        nextQuoteRetryAt = 0;
+      } catch (error) {
+        const message = friendlyDataError(error, "即時行情");
+        quoteFailureCount += 1;
+        const retryDelay = Math.min(300_000, 15_000 * (2 ** Math.min(quoteFailureCount - 1, 4)));
+        nextQuoteRetryAt = Date.now() + retryDelay;
+        quoteCache.clear();
+        levelsCache.clear();
+        for (const symbol of SYMBOLS) {
+          renderQuote(symbol, null, message);
+          renderDailyReference(symbol);
+        }
+        const hasDailyReference = SYMBOLS.some(symbol => Boolean(dailyReference(symbol)));
+        $("marketDataState").textContent = hasDailyReference
+          ? `未取得 Alpaca 即時報價 · 顯示 ${dailySource} 收市參考 · ${Math.round(retryDelay / 1000)} 秒後重試`
+          : `報價失敗: ${message} · ${Math.round(retryDelay / 1000)} 秒後重試`;
+      }
+      if (barsError) $("marketDataState").textContent += ` · 日線: ${barsError}`;
+      else $("marketDataState").textContent += ` · ${dailySource} 已同步`;
+      await refreshSelectedDetails();
+      refreshInProgress = false;
+    }
+
+    function stamp() {
+      return new Date().toLocaleTimeString("zh-HK", { hour12: false });
+    }
+
+    function addLog(text) {
+      addChatMessage("SYSTEM", text);
+    }
+
+    function formatChatText(text, author) {
+      const escaped = text.replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
+      if (author === "USER") return escaped;
+      return escaped.replace(
+        /(↑\s*做多觀察|↓\s*做空觀察|↑升\s*\d+(?:\.\d+)?%|↓跌\s*\d+(?:\.\d+)?%|→持平\s*\d+(?:\.\d+)?%|可能偏正面|可能偏負面|偏正面|偏負面|混合線索|方向未明|偏多|偏空|利好|利淡|中性|突破|跌穿|WAIT|資料不足|樣本不足|\b(?:beats?|exceeds?|upgraded|upgrade|raised|growth|profit|approved|contract|award|buyback|dividend|miss(?:es|ed)?|downgraded|downgrade|cut(?:s)?|loss|investigation|lawsuit|recall|layoffs?|weak|decline|drops?|debt|bankruptcy|fraud|sanction|warning)\b)/gi,
+        match => {
+          const positive = /^(?:↑\s*做多觀察|↑升\s*\d+(?:\.\d+)?%|可能偏正面|偏正面|偏多|利好|突破|beats?|exceeds?|upgraded|upgrade|raised|growth|profit|approved|contract|award|buyback|dividend)$/i.test(match);
+          const negative = /^(?:↓\s*做空觀察|↓跌\s*\d+(?:\.\d+)?%|可能偏負面|偏負面|偏空|利淡|跌穿|miss(?:es|ed)?|downgraded|downgrade|cut(?:s)?|loss|investigation|lawsuit|recall|layoffs?|weak|decline|drops?|debt|bankruptcy|fraud|sanction|warning)$/i.test(match);
+          const neutral = /^(?:→持平\s*\d+(?:\.\d+)?%|持平)$/i.test(match);
+          const className = positive ? "text-positive" : negative ? "text-negative" : neutral ? "text-neutral" : "text-caution";
+          return `<span class="${className}">${match}</span>`;
+        }
+      );
+    }
+
+    function addChatMessage(author, text, tooltip = "") {
+      const feed = $("chatFeed");
+      const names = {
+        MASTER: ["MASTER", "大師"],
+        LEFT: ["LEFT", "左一"],
+        RIGHT: ["RIGHT", "右一"],
+        USER: ["YOU", "你"],
+        SYSTEM: ["AI", "系統"]
+      };
+      const [avatar, name] = names[author] || ["AI", author];
+      const message = document.createElement("div");
+      message.className = "chat-message";
+      if (tooltip) {
+        message.title = tooltip;
+        message.classList.add("has-tooltip");
+      }
+      message.innerHTML =
+        `<div class="chat-avatar">${avatar}</div>` +
+        `<div class="chat-bubble"><div class="chat-name"><span>${name}</span>` +
+        `<time>${stamp()}</time></div>${formatChatText(text, author)}</div>`;
+      feed.appendChild(message);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function sendChat() {
+      const input = $("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      addChatMessage("USER", text);
+      input.value = "";
+      masterMemory.push(text);
+      setThinking("masterDesk", true);
+      showSpeech("masterSpeech", "大師正在獨立分析你的問題。");
+
+      setTimeout(() => {
+        const target = $("chatTarget").value;
+        const reply = masterIndependentReply(text);
+        if (target === "TEAM") {
+          addChatMessage("MASTER", `我會以團隊管理者身份統一：${reply}`);
+        } else {
+          addChatMessage("MASTER", reply);
+        }
+        setThinking("masterDesk", false);
+        showSpeech("masterSpeech", "大師已完成獨立覆核並回覆。");
+        setTimeout(() => hideSpeech("masterSpeech"), 2200);
+      }, 850);
+    }
+
+    function masterIndependentReply(text) {
+      const lower = text.toLowerCase();
+      const bias = $("biasValue").textContent;
+      const confidence = $("confidenceValue").textContent;
+
+      if (/升跌率|升跌機率|上升機率|下跌機率|漲跌概率/.test(text)) {
+        return directionalRateReport(levelsCache.get(selectedSymbol)?.directionRates);
+      }
+      if (/風險|risk|保守|止蝕|止损/.test(text)) {
+        return `我獨立判斷的風險優先順序是：先確認成交量，再確認突破，最後才考慮信號方向。現時偏向 ${bias}，信心 ${confidence}，所以仍應控制部位，避免把觀察訊號當成已確認執行訊號。`;
+      }
+      if (/做多|long|買入|bull/.test(lower)) {
+        return `我會先否定再支持做多：若價格無法守住已識別 demand / POI，或突破時成交量不擴張，我不會接受這個方向。只有結構、流動性與成交量三者一致時，才轉為埋伏執行。`;
+      }
+      if (/做空|short|沽空|bear/.test(lower)) {
+        return `做空需要同樣嚴格：現時沒有證據時，我會保留中性。我會先觀察供應區受阻、流動性掃取及較低點低點失守，再決定是否把短線方向交給右一實施。`;
+      }
+      if (/為甚麼|為什麼|原因|why|解釋/.test(lower)) {
+        return `我的判斷不是跟隨單一指標，而是交叉核對：左一負責事實完整性，右一負責 SMC / ICT 結構，我負責反駁及風險權衡。結論不一致時，我會中止交易判決。`;
+      }
+      if (/你|master|大師/.test(lower) && /你好|早晨|早上好|hello|hi/.test(lower)) {
+        return `你好。我是大師，負責最後裁決及獨立反駁。我目前會同時聽取左一的資料與右一的市場結構，不會盲從其中一方。`;
+      }
+      if (/記住|記低|注意/.test(text)) {
+        masterMemory.push(`重要備註：${text}`);
+        return `記錄完成。我已把這項內容納入後續獨立覆核，並會要求左右一在結論中處理相關風險。`;
+      }
+
+      lastIndependentThought =
+        `我讀到你的訊息是「${text}」。我暫不直接下結論；先要求左一補齊事實、右一核對市場結構，再由我決定是否需要修正偏向或置信度。`;
+      return lastIndependentThought;
+    }
+
+    function setThinking(id, on) {
+      $(id).classList.toggle("thinking", on);
+    }
+
+    function showSpeech(id, text) {
+      const el = $(id);
+      el.textContent = text;
+      el.classList.add("show");
+    }
+
+    function hideSpeech(id) {
+      $(id).classList.remove("show");
+    }
+
+    function markTask(id, done) {
+      $(id).classList.toggle("done", done);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      $("marketClock").textContent =
+        `US EQUITIES ${now.toLocaleTimeString("zh-HK", { hour12: false })}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function buildRecommendationCandidate(symbol) {
+      const reference = dailyReference(symbol);
+      if (!reference) return null;
+      const bars = reference.bars.filter(bar => bar.high > 0 && bar.low > 0 && bar.close > 0);
+      if (bars.length < 50) return null;
+      const rates = calculateDirectionalRates(bars);
+      if (!rates.twoWeek || !rates.fourWeek) return null;
+      const price = reference.bar.close;
+      const last20 = bars.slice(-20);
+      const last50 = bars.slice(-50);
+      const prior20 = bars.slice(-21, -1);
+      const sma20 = last20.reduce((sum, bar) => sum + bar.close, 0) / last20.length;
+      const sma50 = last50.reduce((sum, bar) => sum + bar.close, 0) / last50.length;
+      const bullish = price > sma20 && sma20 >= sma50;
+      const bearish = price < sma20 && sma20 <= sma50;
+      const brokeHigh = price > Math.max(...prior20.map(bar => bar.high));
+      const brokeLow = price < Math.min(...prior20.map(bar => bar.low));
+      const trendAdjustment = bullish ? 8 : bearish ? -8 : 0;
+      return {
+        symbol,
+        reference,
+        price,
+        rates,
+        trend: bullish ? "偏多趨勢" : bearish ? "偏空趨勢" : "中性趨勢",
+        structure: brokeHigh ? "收市突破20日高位" : brokeLow ? "收市跌穿20日低位" : "仍在20日區間",
+        longScore: rates.twoWeek.up * 0.4 + rates.fourWeek.up * 0.6 + trendAdjustment + (brokeHigh ? 10 : 0),
+        shortScore: rates.twoWeek.down * 0.4 + rates.fourWeek.down * 0.6 - trendAdjustment + (brokeLow ? 10 : 0)
+      };
+    }
+
+    async function recommendStocks() {
+      if (running || recommending) return;
+      if (refreshInProgress) {
+        addChatMessage("SYSTEM", "行情更新中，請稍後再執行選股推薦。");
+        return;
+      }
+      recommending = true;
+      stockPickButton.disabled = true;
+      stockPickButton.textContent = "掃描中…";
+      runButton.disabled = true;
+      $("scanState").textContent = "RANKING";
+      addChatMessage("MASTER", "開始掃描 15 隻股票的收市日線、升跌率與技術方向。");
+      try {
+        await refreshAll(true);
+        const candidates = SYMBOLS.map(buildRecommendationCandidate).filter(Boolean);
+        if (!candidates.length) {
+          addChatMessage("MASTER", "暫時無法推薦：需要足夠的新鮮收市日線歷史資料。");
+          return;
+        }
+
+        const longPicks = candidates
+          .filter(item => item.longScore >= 50)
+          .sort((a, b) => b.longScore - a.longScore || b.rates.fourWeek.up - a.rates.fourWeek.up)
+          .slice(0, 3);
+        const longSymbols = new Set(longPicks.map(item => item.symbol));
+        const shortPicks = candidates
+          .filter(item => !longSymbols.has(item.symbol) && item.shortScore >= 50)
+          .sort((a, b) => b.shortScore - a.shortScore || b.rates.fourWeek.down - a.rates.fourWeek.down)
+          .slice(0, 3);
+        const picks = [...longPicks, ...shortPicks];
+        const newsEntries = await Promise.all(picks.map(async item => {
+          try {
+            return [item.symbol, await fetchTTShareNews(item.symbol)];
+          } catch (error) {
+            return [item.symbol, { articles: [], warning: friendlyDataError(error, "TTShare 新聞") }];
+          }
+        }));
+        const newsBySymbol = new Map(newsEntries);
+        addChatMessage(
+          "MASTER",
+          `完成掃描：${candidates.length}/${SYMBOLS.length} 隻有足夠歷史樣本。排序以 2週／4週歷史升跌率（40%／60%）、MA20/50 趨勢及 20 日突破調整；達 50 分才列入觀察名單。分數只作排序，不是勝率；新聞另列作風險背景，不直接加分。`
+        );
+
+        const reportPicks = (direction, label, list) => {
+          addChatMessage("MASTER", `${label}觀察名單（${list.length}）：`);
+          list.forEach((item, index) => {
+            const newsImpact = summarizeNewsImpact(newsBySymbol.get(item.symbol) || { articles: [], warning: "新聞暫不可用" }, item.symbol);
+            const directionLabel = direction === "long" ? "↑ 做多觀察" : "↓ 做空觀察";
+            const ratesText = `2週 ↑升 ${item.rates.twoWeek.up}%／↓跌 ${item.rates.twoWeek.down}%；4週 ↑升 ${item.rates.fourWeek.up}%／↓跌 ${item.rates.fourWeek.down}%`;
+            addChatMessage(
+              "MASTER",
+              `${index + 1}. ${item.symbol} ${directionLabel}｜${ratesText}｜${item.trend}，${item.structure}｜${String(item.reference.bar.date).slice(0, 10)} 收市 $${formatPrice(item.price)}｜${newsImpact.report}`,
+              newsImpact.tooltip
+            );
+          });
+        };
+        reportPicks("long", "2–4週偏多", longPicks);
+        reportPicks("short", "2–4週偏空", shortPicks);
+        addChatMessage("MASTER", "以上只作觀察排序，歷史升跌率與新聞關鍵字都不保證未來走勢；下單前須再核對即時報價、期權價差及風險。");
+      } catch (error) {
+        addChatMessage("SYSTEM", `選股推薦失敗：${friendlyDataError(error, "行情資料")}`);
+        $("scanState").textContent = "ERROR";
+      } finally {
+        recommending = false;
+        stockPickButton.disabled = false;
+        stockPickButton.textContent = "選股推薦";
+        runButton.disabled = false;
+        if ($("scanState").textContent !== "ERROR") $("scanState").textContent = "COMPLETE";
+      }
+    }
+
+    async function runWorkflow() {
+      if (running || recommending) return;
+      running = true;
+      stockPickButton.disabled = true;
+      runButton.disabled = true;
+      runButton.textContent = "AI 工作流程執行中";
+      $("scanState").textContent = "PROCESSING";
+      await refreshAll(true);
+
+      markTask("taskCollect", false);
+      markTask("taskAnalyze", false);
+      markTask("taskDecision", false);
+      addChatMessage("MASTER", `工作流程已啟動。我會獨立覆核 ${selectedSymbol} 的實際報價與分析條件。`);
+
+      const quote = quoteCache.get(selectedSymbol);
+      const quoteDate = apiDate(quote?.date);
+      const quoteFresh = Boolean(quote && quote.close > 0 && quoteDate && Date.now() - quoteDate.getTime() <= 180_000);
+
+      setThinking("leftDesk", true);
+      showSpeech("leftSpeech", `正在收集 ${selectedSymbol} 報價、TTShare 日線與新聞。`);
+      addLog(`LEFT-01 開始收集 ${selectedSymbol} 資料`);
+      let newsData;
+      try {
+        newsData = await fetchTTShareNews(selectedSymbol);
+      } catch (error) {
+        newsData = { articles: [], warning: friendlyDataError(error, "TTShare 新聞") };
+      }
+      await sleep(500);
+      const dailyEntry = dailyCache.get(selectedSymbol);
+      const daily = dailyReference(selectedSymbol);
+      const dailyFresh = Boolean(daily && dailyEntry?.bars?.length);
+      const dailyCount = dailyFresh ? daily.bars.length : 0;
+      const dailyClose = dailyFresh ? daily.bar : null;
+      markTask("taskCollect", true);
+      hideSpeech("leftSpeech");
+      setThinking("leftDesk", false);
+      showSpeech("leftSpeech", `${selectedSymbol} 資料收集完成：日線 ${dailyCount} 根，新聞 ${newsData.articles.length} 則。`);
+
+      await sleep(700);
+      setThinking("rightDesk", true);
+      showSpeech("rightSpeech", "按最近已完成收市日線核對 20 日區間、ATR14 與市場方向。");
+      addLog(`RIGHT-01 開始 ${selectedSymbol} 技術價位分析`);
+      await sleep(1400);
+
+      const levels = levelsCache.get(selectedSymbol);
+      const directionRates = levels?.directionRates || (dailyFresh ? calculateDirectionalRates(daily.bars) : null);
+      renderDirectionalRates(directionRates);
+      markTask("taskAnalyze", true);
+      setThinking("rightDesk", false);
+      showSpeech("rightSpeech", levels ? "收市日線區間與 ATR14 計算完成。" : "缺少足夠已完成日線，暫不輸出價位。");
+      addLog(levels ? `RIGHT-01 ${selectedSymbol} 技術價位計算完成` : `RIGHT-01 ${selectedSymbol} 價位資料不足`);
+
+      await sleep(800);
+      setThinking("masterDesk", true);
+      showSpeech("masterSpeech", "正在交叉核對實際報價、技術結構及風險。");
+      addLog("MASTER 開始獨立覆核");
+      await sleep(1700);
+
+      const dailySource = daily?.source || (savedKey(TTSHARE_DAILY_AUTH) ? "TTShare us_daily" : "Alpaca IEX");
+      const quoteReport = dailyFresh
+        ? `${dailySource} 最近已完成收市價 $${formatPrice(dailyClose.close)}；日期 ${String(dailyClose.date).slice(0, 10)}（非即時）${quoteFresh ? `；另有 Alpaca IEX 即時報價 $${formatPrice(quote.close)}` : "；無有效即時報價"}`
+        : quoteFresh
+          ? `Alpaca IEX 報價 $${formatPrice(quote.close)}；時間 ${quote.date || "未知"}`
+          : "未取得有效即時報價或已完成日線收市參考";
+      addChatMessage("LEFT", `${selectedSymbol} 收集完成：${quoteReport}；${dailySource} 日線 ${dailyCount} 根${dailyFresh ? "" : "（未能更新）"}。`);
+      if (newsData.articles.length) {
+        const scope = newsData.matchedSymbol ? `${selectedSymbol} 相關` : "全市場（未能確認提及此股票）";
+        const headlines = newsData.articles.map(item => `${item.source}：${item.headline}`).join(" / ");
+        const newsImpact = summarizeNewsImpact(newsData, selectedSymbol);
+        addChatMessage("LEFT", `TTShare ${scope}新聞：${headlines}（懸停查看新聞明細）`, newsImpact.tooltip);
+      } else {
+        addChatMessage("LEFT", `TTShare 暫無可用新聞。${newsData.warning || ""}`);
+      }
+      if (newsData.warning && newsData.articles.length) addChatMessage("SYSTEM", `TTShare 新聞部分接口未能載入：${newsData.warning}`);
+      if (levels?.referenceMode === "daily-close") {
+        addChatMessage("RIGHT", `${selectedSymbol} 以 ${levels.referenceSource} ${levels.referenceDate} 收市價 $${formatPrice(levels.price)} 作基準；20日上沿 $${formatPrice(levels.longEntry)}、下沿 $${formatPrice(levels.shortEntry)}，ATR14 $${formatPrice(levels.atr)}。止損及 TP 為日線參考水平，並非盤中訊號。`);
+      } else if (levels) {
+        addChatMessage("RIGHT", `${selectedSymbol} 20日上沿 $${formatPrice(levels.longEntry)}、下沿 $${formatPrice(levels.shortEntry)}；ATR14 $${formatPrice(levels.atr)}。詳見觸發、止損與 TP 表。`);
+      } else if (!dailyFresh) {
+        addChatMessage("RIGHT", dailyEntry?.bars?.length
+          ? `${selectedSymbol} 日線尚未有足夠已完成交易日；不輸出收市參考價位。`
+          : `${selectedSymbol} 沒有有效盤中報價或可用日線資料；不計算觸發價、止損或目標價。`);
+      } else {
+        addChatMessage("RIGHT", `${selectedSymbol} 日線歷史資料不足，暫不能計算收市參考觸發價、止損或目標價。`);
+      }
+      addChatMessage("RIGHT", `${selectedSymbol} 升跌率分析：${directionalRateReport(directionRates)}`);
+      const newsImpact = summarizeNewsImpact(newsData, selectedSymbol);
+      addChatMessage("MASTER", newsImpact.report, newsImpact.tooltip);
+      addChatMessage("MASTER", `升跌率覆核：${directionalRateReport(directionRates)}`);
+      const verdict = levels?.referenceMode === "daily-close"
+        ? levels.price > levels.longEntry
+          ? `最終裁決：日線收市偏多觀察。${levels.referenceDate} 收市高於 20 日上沿；此為收市參考，非盤中訊號，須等下一交易時段確認。`
+          : levels.price < levels.shortEntry
+            ? `最終裁決：日線收市偏空觀察。${levels.referenceDate} 收市低於 20 日下沿；此為收市參考，非盤中訊號，須等下一交易時段確認。`
+            : `最終裁決：日線收市 WAIT。${levels.referenceDate} 收市仍在 20 日區間內；僅供收市參考，非盤中判決。`
+        : !quoteFresh
+          ? "最終裁決：WAIT。沒有有效即時報價或已完成日線收市參考；不作盤中買賣判決。"
+        : !levels
+        ? "最終裁決：WAIT。價位資料不足，不作方向判決。"
+        : quote.close > levels.longEntry
+          ? "最終裁決：突破多方觸發位；仍需核對成交量、價差與風險，不能視為保證訊號。"
+          : quote.close < levels.shortEntry
+            ? "最終裁決：跌穿空方觸發位；仍需核對成交量、價差與風險，不能視為保證訊號。"
+            : "最終裁決：WAIT。現價仍在 20 日區間內，等待觸發條件，不追價。";
+      addChatMessage("MASTER", verdict);
+      markTask("taskDecision", true);
+      setThinking("masterDesk", false);
+      $("scanState").textContent = "COMPLETE";
+      showSpeech("masterSpeech", verdict);
+      addLog(`MASTER 完成 ${selectedSymbol} 獨立覆核`);
+
+      await sleep(2400);
+      hideSpeech("leftSpeech");
+      hideSpeech("rightSpeech");
+      hideSpeech("masterSpeech");
+      runButton.disabled = false;
+      stockPickButton.disabled = false;
+      runButton.textContent = "重新開始 AI 工作流程";
+      running = false;
+    }
+
+    runButton.addEventListener("click", runWorkflow);
+    stockPickButton.addEventListener("click", recommendStocks);
+    $("clearButton").addEventListener("click", () => {
+      $("chatFeed").innerHTML =
+        '<div class="chat-message"><div class="chat-avatar">SYSTEM</div>' +
+        '<div class="chat-bubble"><div class="chat-name"><span>系統</span>' +
+        `<time>${stamp()}</time></div>聊天室已清除。</div></div>`;
+    });
+    $("chatSend").addEventListener("click", sendChat);
+    $("chatInput").addEventListener("keydown", event => {
+      if (event.key === "Enter") sendChat();
+    });
+    $("chatTarget").addEventListener("change", event => {
+      $("chatInput").placeholder =
+        event.target.value === "MASTER"
+          ? "直接向大師提問或要求獨立分析…"
+          : "向全體 AI 發送訊息…";
+    });
+    document.querySelector('[data-agent="master"]').addEventListener("click", () => {
+      $("chatTarget").value = "MASTER";
+      $("chatInput").placeholder = "直接向大師提問或要求獨立分析…";
+      $("chatInput").focus();
+      document.querySelectorAll(".agent-card").forEach(card => card.classList.remove("active"));
+      document.querySelector('[data-agent="master"]').classList.add("active");
+    });
+    $("briefButton").addEventListener("click", () => {
+      showSpeech("masterSpeech", "簡報模式：三個 AI 已進入協作工作流程。");
+      setTimeout(() => hideSpeech("masterSpeech"), 2600);
+    });
+    $("refreshMarketButton").addEventListener("click", () => refreshAll(true));
+    $("dataSettingsButton").addEventListener("click", () => {
+      $("alpacaEnvironment").value = savedKey(ALPACA_ENVIRONMENT) || "paper";
+      $("alpacaKeyId").value = savedKey(ALPACA_KEY_ID);
+      $("alpacaSecret").value = savedKey(ALPACA_SECRET);
+      $("ttshareNewsAuthCode").value = savedKey(TTSHARE_NEWS_AUTH);
+      $("ttshareDailyAuthCode").value = savedKey(TTSHARE_DAILY_AUTH);
+      $("dataSettings").classList.add("show");
+    });
+    $("cancelDataSettings").addEventListener("click", () => $("dataSettings").classList.remove("show"));
+    $("saveDataSettings").addEventListener("click", async () => {
+      try {
+        const keyId = $("alpacaKeyId").value.trim();
+        const secret = $("alpacaSecret").value.trim();
+        const newsAuthCode = $("ttshareNewsAuthCode").value.trim();
+        const dailyAuthCode = $("ttshareDailyAuthCode").value.trim();
+        sessionStorage.setItem(ALPACA_ENVIRONMENT, $("alpacaEnvironment").value);
+        if (keyId) sessionStorage.setItem(ALPACA_KEY_ID, keyId);
+        else sessionStorage.removeItem(ALPACA_KEY_ID);
+        if (secret) sessionStorage.setItem(ALPACA_SECRET, secret);
+        else sessionStorage.removeItem(ALPACA_SECRET);
+        if (newsAuthCode) sessionStorage.setItem(TTSHARE_NEWS_AUTH, newsAuthCode);
+        else sessionStorage.removeItem(TTSHARE_NEWS_AUTH);
+        if (dailyAuthCode) sessionStorage.setItem(TTSHARE_DAILY_AUTH, dailyAuthCode);
+        else sessionStorage.removeItem(TTSHARE_DAILY_AUTH);
+      } catch (error) {
+        $("marketDataState").textContent = `無法安全保存 API credentials: ${error.message}`;
+        return;
+      }
+      optionsCache.clear();
+      dailyCache.clear();
+      quoteCache.clear();
+      levelsCache.clear();
+      newsCache.clear();
+      $("dataSettings").classList.remove("show");
+      await refreshAll(true);
+    });
+    $("stockGrid").addEventListener("click", event => {
+      const card = event.target.closest(".board-cell[data-symbol]");
+      if (!card) return;
+      selectedSymbol = card.dataset.symbol;
+      document.querySelectorAll(".board-cell").forEach(item => item.classList.toggle("selected", item === card));
+      $("planTitle").textContent = `${selectedSymbol} · LEVELS & OPTIONS`;
+      $("callOption").textContent = "載入期權鏈…";
+      $("putOption").textContent = "載入期權鏈…";
+      refreshSelectedDetails();
+    });
+    $("dataSettings").addEventListener("click", event => {
+      if (event.target === $("dataSettings")) $("dataSettings").classList.remove("show");
+    });
+    $("marketDataState").textContent = "初始化數據連線…";
+    refreshAll(true);
+    liveRefreshTimer = setInterval(() => refreshAll(false), 15_000);
+  </script>
+</body>
+</html>

@@ -35,6 +35,7 @@ UPSTREAM_REST_BASE = os.environ.get("UPSTREAM_REST_BASE", "http://44.219.45.87:8
 ENV_PROXY_KEY = os.environ.get("MASSIVE_PROXY_KEY", "").strip()
 MINISHARE_API_BASE = os.environ.get("MINISHARE_API_BASE", "http://mapi.mintree.site:8081").rstrip("/")
 ENV_MINISHARE_AUTH_CODE = os.environ.get("MINISHARE_AUTH_CODE", "").strip()
+TTSHARE_API_BASE = os.environ.get("TTSHARE_API_BASE", "http://ts.mintree.site:9091").rstrip("/")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -48,6 +49,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/api/ttshare":
+            return self._proxy_to_ttshare()
         if self.path.startswith("/api/minishare/"):
             return self._proxy_to_minishare()
         self.send_response(405)
@@ -55,6 +58,83 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(b'{"error":"method_not_allowed"}')
+
+    def _proxy_to_ttshare(self):
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        raw_body = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            payload = json.loads(raw_body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"error":"invalid_json"}')
+            return
+
+        if not isinstance(payload, dict):
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"error":"invalid_payload"}')
+            return
+
+        api_name = str(payload.get("api_name") or "").strip()
+        if api_name not in {"news", "major_news", "us_daily"}:
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"error":"unsupported_api_name"}')
+            return
+
+        auth_code = str(payload.get("auth_code") or "").strip()
+        params = payload.get("params")
+        if not auth_code or not isinstance(params, dict):
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"error":"missing_auth_code_or_params"}')
+            return
+
+        upstream_payload = json.dumps({
+            "api_name": api_name,
+            "auth_code": auth_code,
+            "params": params
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{TTSHARE_API_BASE}/api",
+            data=upstream_payload,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "us-trading-dashboard-ttshare-proxy/1.0",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                body = resp.read()
+                self.send_response(resp.getcode())
+                self.send_header("Content-Type", resp.headers.get("Content-Type") or "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+        except urllib.error.HTTPError as error:
+            body = error.read()
+            self.send_response(error.code)
+            self.send_header("Content-Type", error.headers.get("Content-Type") or "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        except Exception:
+            self.send_response(502)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"error":"ttshare_proxy_failed"}')
 
     def do_HEAD(self):
         if self.path.startswith("/massive-proxy/"):
@@ -178,13 +258,15 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8767")))
+    default_host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
+    parser.add_argument("--host", default=default_host)
     args = parser.parse_args()
 
     repo_root = os.path.dirname(os.path.abspath(__file__))
     os.chdir(repo_root)
-    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
     mode = "env-key" if ENV_PROXY_KEY else "passthrough-key"
-    print(f"Serving on http://127.0.0.1:{args.port}/  (proxy -> {UPSTREAM_REST_BASE}, mode={mode})", flush=True)
+    print(f"Serving on http://{args.host}:{args.port}/  (proxy -> {UPSTREAM_REST_BASE}, mode={mode})", flush=True)
     server.serve_forever()
 
 

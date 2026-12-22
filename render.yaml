@@ -9,3 +9,9 @@ services:
         sync: false
       - key: UPSTREAM_REST_BASE
         value: http://44.219.45.87:8081
+  - type: web
+    name: ai-trading-office-public
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 public_ai_office_server.py

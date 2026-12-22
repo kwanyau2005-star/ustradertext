@@ -246,10 +246,12 @@
     const priceProviderVersionValue = "massive-render-proxy-v1";
     const defaultApiKeys = {
       polygon: "",
-      finnhub: "K48p6c7MmDXPM6a2jLn0e53Xqw3w4Xzpts8VB9vcPeQ080lcGQ2JPTOa8393b021",
-      minishareRtUs: "dIFnS05lM2Cxm7Nydo7ijr3kxZt4BomWu0s8Rv5jtyOJ2F0iVYIgawhM3e7825ce",
-      minishareUsDaily: "d6NcHa2RSm2htu5XpHR8s2Sbd19y4SsBS2y00ZnN899Mwv5EVTJBYk1Gea566c0e"
+      finnhub: "",
+      minishareRtUs: "",
+      minishareUsDaily: ""
     };
+    const ttshareNewsSessionKey = "dashboardTTShareNewsAuthCode";
+    const ttshareDailySessionKey = "dashboardTTShareDailyAuthCode";
     const coreUniverse50 = "AAPL, MSFT, NVDA, AMZN, META, GOOGL, TSLA, AVGO, NFLX, AMD, PLTR, MU, TSM, ASML, ARM, JPM, BAC, GS, MS, C, WFC, XOM, CVX, UNH, LLY, COST, WMT, ORCL, CRM, QCOM";
 
     function setLoadingState(percent=0, text="等待更新"){
@@ -262,40 +264,39 @@
       if (!deploymentMode.isManagedPolygonProxy) {
         localStorage.setItem("dashboardPolygonKey", el.polygonKey.value.trim());
       }
-      localStorage.setItem("dashboardFinnhubKey", el.finnhubKey.value.trim());
+      const newsAuthCode = el.finnhubKey.value.trim();
+      const dailyAuthCode = el.minishareUsDailyKey.value.trim();
+      if (newsAuthCode) sessionStorage.setItem(ttshareNewsSessionKey, newsAuthCode);
+      else sessionStorage.removeItem(ttshareNewsSessionKey);
+      if (dailyAuthCode) sessionStorage.setItem(ttshareDailySessionKey, dailyAuthCode);
+      else sessionStorage.removeItem(ttshareDailySessionKey);
+      localStorage.removeItem("dashboardFinnhubKey");
+      localStorage.removeItem("dashboardMinishareUsDailyKey");
+      sessionStorage.removeItem("dashboardFinnhubKey");
+      sessionStorage.removeItem("dashboardMinishareUsDailyKey");
       localStorage.setItem("dashboardMinishareRtUsKey", el.minishareRtUsKey.value.trim());
-      localStorage.setItem("dashboardMinishareUsDailyKey", el.minishareUsDailyKey.value.trim());
       applyKeyUiState();
       el.statusHint.textContent = deploymentMode.isManagedPolygonProxy
-        ? "Render 模式：Massive key 由伺服器管理；本機保存 minishare 新聞 / 美股即時 / 美股日線授權碼。"
-        : "Keys 已永久儲存到本機瀏覽器。";
+        ? "Massive key 由伺服器管理；TTShare 新聞與日線授權碼只暫存於本分頁。"
+        : "TTShare 新聞與日線授權碼只暫存於本分頁；關閉分頁即清除。";
     }
 
     function importKeysFromUrlOnce(){
       // 你想「直接喺度改」而唔經輸入欄：用網址一次性導入 key
       // 用法（導入後會自動清走 hash，避免 key 留喺網址）：
       // Massive/Polygon：.../us-trading-dashboard.html#pk=YOUR_KEY
-      // minishare 新聞： ...#fh=YOUR_TOKEN
       // minishare 實時： ...#mrt=YOUR_TOKEN
-      // minishare 日線： ...#mdy=YOUR_TOKEN
       const hash = String(location.hash || "").replace(/^#/, "");
       if (!hash) return false;
       const params = new URLSearchParams(hash);
       const pk = params.get("pk");
-      const fh = params.get("fh");
       const mrt = params.get("mrt");
-      const mdy = params.get("mdy");
+      const containsLegacyTokens = params.has("fh") || params.has("mdy");
       let changed = false;
       if (!deploymentMode.isManagedPolygonProxy && pk && String(pk).trim().length >= 8) {
         const v = String(pk).trim();
         localStorage.setItem("dashboardPolygonKey", v);
         el.polygonKey.value = v;
-        changed = true;
-      }
-      if (fh && String(fh).trim().length >= 8) {
-        const v = String(fh).trim();
-        localStorage.setItem("dashboardFinnhubKey", v);
-        el.finnhubKey.value = v;
         changed = true;
       }
       if (mrt && String(mrt).trim().length >= 8) {
@@ -304,13 +305,7 @@
         el.minishareRtUsKey.value = v;
         changed = true;
       }
-      if (mdy && String(mdy).trim().length >= 8) {
-        const v = String(mdy).trim();
-        localStorage.setItem("dashboardMinishareUsDailyKey", v);
-        el.minishareUsDailyKey.value = v;
-        changed = true;
-      }
-      if (changed) {
+      if (changed || containsLegacyTokens) {
         history.replaceState(null, "", location.pathname + location.search);
       }
       return changed;
@@ -318,45 +313,37 @@
 
     function loadKeys(){
       const localPolygon = localStorage.getItem("dashboardPolygonKey");
-      const localFinnhub = localStorage.getItem("dashboardFinnhubKey");
       const localMinishareRtUs = localStorage.getItem("dashboardMinishareRtUsKey");
-      const localMinishareUsDaily = localStorage.getItem("dashboardMinishareUsDailyKey");
       const sessionPolygon = sessionStorage.getItem("dashboardPolygonKey");
-      const sessionFinnhub = sessionStorage.getItem("dashboardFinnhubKey");
       const sessionMinishareRtUs = sessionStorage.getItem("dashboardMinishareRtUsKey");
-      const sessionMinishareUsDaily = sessionStorage.getItem("dashboardMinishareUsDailyKey");
+      const sessionNewsAuthCode = sessionStorage.getItem(ttshareNewsSessionKey);
+      const sessionDailyAuthCode = sessionStorage.getItem(ttshareDailySessionKey);
       const localProviderVersion = localStorage.getItem(priceProviderVersionKey);
       const shouldMigratePolygonKey = localProviderVersion !== priceProviderVersionValue;
       const imported = importKeysFromUrlOnce();
       const p = deploymentMode.isManagedPolygonProxy
         ? ""
         : (shouldMigratePolygonKey ? defaultApiKeys.polygon : (localPolygon || sessionPolygon || defaultApiKeys.polygon));
-      const f = localFinnhub || sessionFinnhub || defaultApiKeys.finnhub;
       const rt = localMinishareRtUs || sessionMinishareRtUs || defaultApiKeys.minishareRtUs;
-      const dy = localMinishareUsDaily || sessionMinishareUsDaily || defaultApiKeys.minishareUsDaily;
+      localStorage.removeItem("dashboardFinnhubKey");
+      localStorage.removeItem("dashboardMinishareUsDailyKey");
+      sessionStorage.removeItem("dashboardFinnhubKey");
+      sessionStorage.removeItem("dashboardMinishareUsDailyKey");
       if (p) {
         el.polygonKey.value = p;
         localStorage.setItem("dashboardPolygonKey", p);
         localStorage.setItem(priceProviderVersionKey, priceProviderVersionValue);
       }
-      if (f) {
-        el.finnhubKey.value = f;
-        localStorage.setItem("dashboardFinnhubKey", f);
-      }
+      el.finnhubKey.value = sessionNewsAuthCode || "";
       if (rt) {
         el.minishareRtUsKey.value = rt;
         localStorage.setItem("dashboardMinishareRtUsKey", rt);
       }
-      if (dy) {
-        el.minishareUsDailyKey.value = dy;
-        localStorage.setItem("dashboardMinishareUsDailyKey", dy);
-      }
+      el.minishareUsDailyKey.value = sessionDailyAuthCode || "";
       if (sessionPolygon) sessionStorage.removeItem("dashboardPolygonKey");
-      if (sessionFinnhub) sessionStorage.removeItem("dashboardFinnhubKey");
       if (sessionMinishareRtUs) sessionStorage.removeItem("dashboardMinishareRtUsKey");
-      if (sessionMinishareUsDaily) sessionStorage.removeItem("dashboardMinishareUsDailyKey");
       applyKeyUiState();
-      if (imported) el.statusHint.textContent = "已由網址導入並永久保存 key。";
+      if (imported) el.statusHint.textContent = "已由網址導入本機代理 Key。";
     }
     function clearKeys(){
       if (!deploymentMode.isManagedPolygonProxy) {
@@ -365,6 +352,8 @@
       localStorage.removeItem("dashboardFinnhubKey");
       localStorage.removeItem("dashboardMinishareRtUsKey");
       localStorage.removeItem("dashboardMinishareUsDailyKey");
+      sessionStorage.removeItem(ttshareNewsSessionKey);
+      sessionStorage.removeItem(ttshareDailySessionKey);
       localStorage.removeItem(priceProviderVersionKey);
       if (!deploymentMode.isManagedPolygonProxy) {
         sessionStorage.removeItem("dashboardPolygonKey");
@@ -378,8 +367,8 @@
       el.minishareUsDailyKey.value = "";
       applyKeyUiState();
       el.statusHint.textContent = deploymentMode.isManagedPolygonProxy
-        ? "已清除本機 minishare 授權碼（新聞 / 美股即時 / 美股日線）。Massive key 由伺服器端管理。"
-        : "本機已清除已保存 Keys。";
+        ? "已清除 TTShare 新聞 / 日線與本機行情授權碼。Massive key 由伺服器端管理。"
+        : "本機已清除已保存 Keys 與本分頁 TTShare 授權碼。";
     }
 
     function hasSavedPolygonKey(){
@@ -394,7 +383,7 @@
         const polygonBox = el.polygonKey?.closest?.("div");
         if (polygonBox) polygonBox.style.display = "none";
         if (el.modalIntro) {
-          el.modalIntro.textContent = "Render / 伺服器代理模式：Massive / Polygon key 由伺服器端管理；你仍然可以喺呢度填 minishare 新聞 / 美股即時 / 美股日線授權碼。";
+          el.modalIntro.textContent = "Massive / Polygon key 由伺服器端管理；TTShare 新聞與日線授權碼只暫存於本分頁。";
         }
         return;
       }
@@ -404,10 +393,10 @@
         el.modalSectionKeys.style.display = saved ? "none" : "block";
       }
       if (saved) {
-        if (el.modalTitle?.textContent === "Keys（本機永久保存）") {
+        if (el.modalTitle?.textContent === "API Credentials") {
           closeSettingsModal();
         }
-        el.modalIntro.textContent = "已自動使用本機永久保存 key，一般情況唔使再手動填。";
+        el.modalIntro.textContent = "Massive / Polygon key 使用本機儲存；TTShare 授權碼只暫存於本分頁。";
       }
     }
 
@@ -417,12 +406,17 @@
         el.statusHint.textContent = "伺服器代理模式：Massive / Polygon key 唔喺前端改，請去 Render 設定環境變數。";
         return;
       }
-      const title = kind === "polygon" ? "貼入 Massive / Polygon 代理 Key" : "貼入 minishare 授權碼";
-      const example = kind === "polygon" ? "例如：RES-XXXX-XXXX..." : "例如：K48p6c7MmD......";
+      const title = kind === "polygon" ? "貼入 Massive / Polygon 代理 Key" : "貼入 TTShare 新聞授權碼";
+      const example = kind === "polygon" ? "例如：RES-XXXX-XXXX..." : "TTShare news API 授權碼";
       const current = kind === "polygon"
         ? (localStorage.getItem("dashboardPolygonKey") || "")
-        : (localStorage.getItem("dashboardFinnhubKey") || "");
-      const value = window.prompt(`${title}\n\n${example}\n\n(會永久保存到本機 localStorage)`, current ? "（已保存，重新貼入覆蓋）" : "");
+        : (sessionStorage.getItem(ttshareNewsSessionKey) || "");
+      const value = window.prompt(
+        kind === "polygon"
+          ? `${title}\n\n${example}\n\n(會保存到本機 localStorage)`
+          : `${title}\n\n${example}\n\n(只暫存於本分頁，關閉分頁即清除)`,
+        current ? "（已暫存，重新貼入覆蓋）" : ""
+      );
       if (value == null) return;
       const trimmed = String(value).trim();
       if (!trimmed) {
@@ -437,11 +431,13 @@
           fetchBenchmarks(trimmed, Number(el.priceLookbackDays?.value) || 35);
         }
       } else {
-        localStorage.setItem("dashboardFinnhubKey", trimmed);
+        sessionStorage.setItem(ttshareNewsSessionKey, trimmed);
         el.finnhubKey.value = trimmed;
       }
       applyKeyUiState();
-      el.statusHint.textContent = "Key 已更新並永久保存到本機。";
+      el.statusHint.textContent = kind === "polygon"
+        ? "Key 已更新並保存到本機。"
+        : "TTShare 新聞授權碼已更新，只暫存於本分頁。";
     }
 
     function switchPage(page){
@@ -1463,6 +1459,20 @@
       }
       return json;
     }
+    async function ttshareApi(apiName, authCode, params = {}){
+      if (!authCode) throw new Error("missing_auth_code: TTShare 授權碼未設定");
+      const res = await fetch("/api/ttshare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ api_name: apiName, auth_code: authCode, params })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || Number(json?.code) !== 0) {
+        const detail = String(json?.msg || json?.message || json?.error || `${apiName} HTTP ${res.status}`);
+        throw new Error(`${detail} (code ${json?.code ?? res.status})`);
+      }
+      return json;
+    }
     function normalizeMinishareTimestamp(value){
       const n = Number(value || 0);
       if (!Number.isFinite(n) || n <= 0) return 0;
@@ -1548,7 +1558,7 @@
       return new Map(rows.map(row => [row.symbol, row]));
     }
     async function minishareUsDailyBars(authCode, symbol, startDate, endDate){
-      const json = await minishareApi("us_daily_ms", authCode, {
+      const json = await ttshareApi("us_daily", authCode, {
         ts_code: symbol,
         start_date: String(startDate || "").replace(/-/g, ""),
         end_date: String(endDate || "").replace(/-/g, "")
@@ -1580,7 +1590,7 @@
       return {
         headline: content.slice(0, 80) || "快訊",
         summary: content,
-        source: "快訊",
+        source: String(row?.src || "快訊").trim() || "快訊",
         datetime: parseArticleTimestamp(row?.datetime),
         url: ""
       };
@@ -1597,16 +1607,17 @@
       };
     }
     async function minishareQuickNews(authCode, startDate, endDate, limit = 120){
-      const json = await minishareApi("news", authCode, {
+      const json = await ttshareApi("news", authCode, {
         start_date: startDate,
         end_date: endDate,
         limit,
-        offset: 0
+        offset: 0,
+        fields: "datetime,content,src"
       });
       return extractMinishareRows(json).map(normalizeMinishareQuickNews);
     }
     async function minishareMajorNews(authCode, startDate, endDate){
-      const json = await minishareApi("major_news", authCode, {
+      const json = await ttshareApi("major_news", authCode, {
         start_date: startDate,
         end_date: endDate
       });
@@ -1614,7 +1625,7 @@
     }
 
     const stockNewsCache = new Map();
-    let marketNewsCache = { fetchedAt: 0, tokenKey: "", quick: [], major: [] };
+    let marketNewsCache = { fetchedAt: 0, tokenKey: "", quick: [], major: [], warning: "" };
     let currentStockModalSymbol = "";
 
     function openStockModal(){
@@ -1709,11 +1720,19 @@
       const from = new Date(Date.now() - lookbackDays * 24 * 3600 * 1000);
       const startDate = formatNewsDateTime(from);
       const endDate = formatNewsDateTime(to);
-      const [quick, major] = await Promise.all([
+      const [quickResult, majorResult] = await Promise.allSettled([
         minishareQuickNews(authCode, startDate, endDate, 120),
         minishareMajorNews(authCode, startDate, endDate)
       ]);
-      marketNewsCache = { fetchedAt: Date.now(), tokenKey, quick, major };
+      if (quickResult.status === "rejected" && majorResult.status === "rejected") {
+        throw new Error(String(quickResult.reason?.message || majorResult.reason?.message || "TTShare news APIs failed"));
+      }
+      const quick = quickResult.status === "fulfilled" ? quickResult.value : [];
+      const major = majorResult.status === "fulfilled" ? majorResult.value : [];
+      const warnings = [];
+      if (quickResult.status === "rejected") warnings.push(`news: ${String(quickResult.reason?.message || quickResult.reason)}`);
+      if (majorResult.status === "rejected") warnings.push(`major_news: ${String(majorResult.reason?.message || majorResult.reason)}`);
+      marketNewsCache = { fetchedAt: Date.now(), tokenKey, quick, major, warning: warnings.join(" · ") };
       return marketNewsCache;
     }
     async function fetchStockNews(symbol){
@@ -1726,9 +1745,11 @@
 
       let quickRaw = [];
       let majorRaw = [];
+      let warning = "";
       try {
         const newsPack = await getMinishareNewsCached(authCode, lookbackDays);
         quickRaw = newsPack.quick;
+        warning = newsPack.warning;
         await sleep(delayMs);
         majorRaw = newsPack.major;
       } catch (e) {
@@ -1736,7 +1757,7 @@
         if (/missing_auth_code/i.test(message)) {
           return {
             ok:false,
-            message:"未設定 minishare 授權碼。去設定 → Keys 貼入授權碼，就可以點股票卡睇消息。",
+            message:"未設定 TTShare 新聞授權碼。去設定 → API Credentials 輸入授權碼後再試。",
             company:[],
             market:[]
           };
@@ -1744,7 +1765,7 @@
         if (/invalid|forbidden|unauthorized|401|403/i.test(message)) {
           return {
             ok:false,
-            message:"minishare 授權碼無效、已過期，或者權限唔啱。去設定 → Keys 更新授權碼之後再試。",
+            message:"TTShare 新聞授權碼無效、已過期，或未開通所需接口權限。",
             company:[],
             market:[]
           };
@@ -1764,7 +1785,7 @@
         .map(item => ({ ...classifyImportance(item), affectedSymbols: inferAffectedSymbols(item) }))
         .filter(item => (item.affectedSymbols || []).includes(symbol))
         .sort((a,b) => (b.datetime || 0) - (a.datetime || 0));
-      const data = { ok:true, message:"", company, market };
+      const data = { ok:true, message:warning, company, market };
       stockNewsCache.set(symbol, { fetchedAt: Date.now(), data });
       return data;
     }
@@ -1799,6 +1820,7 @@
           ? data.market.slice(0, 18).map(newsItemHtml).join("")
           : `<div class="empty">呢段時間冇市場新聞直接提及 ${escapeHtml(symbol)}。</div>`;
         el.stockModalBody.innerHTML = `
+          ${data.message ? `<div class="empty">部分新聞接口未能載入：${escapeHtml(data.message)}</div>` : ""}
           <div>
             <h2 class="section-title">公司新聞</h2>
             <div class="stock-news-grid">${companyHtml}</div>
@@ -4028,9 +4050,9 @@
 
       if (!view.length){
         if (latestFinnhubMode === "missing") {
-          el.alertsGrid.innerHTML = `<div class="news-empty">未設定 minishare 授權碼，所以未能拉新聞。</div>`;
+          el.alertsGrid.innerHTML = `<div class="news-empty">未設定 TTShare 新聞授權碼，所以未能拉新聞。</div>`;
         } else if (latestFinnhubMode === "unauthorized") {
-          el.alertsGrid.innerHTML = `<div class="news-empty">minishare 授權碼未授權或已失效，所以今輪只完成價格掃描，新聞暫停。</div>`;
+          el.alertsGrid.innerHTML = `<div class="news-empty">TTShare 新聞授權碼未授權或已失效，所以今輪只完成價格掃描，新聞暫停。</div>`;
         } else if (latestFinnhubMode === "error" || errorCounter > 0) {
           el.alertsGrid.innerHTML = `<div class="news-empty">今輪新聞拉取失敗或被限速，請留意上方「API失敗 / 限速」，再試一次或調高新聞間隔。</div>`;
         } else {
@@ -4187,7 +4209,7 @@
       const tickersAll = parseTickers(el.tickers.value);
       const tickers = maxTickers > 0 ? tickersAll.slice(0, maxTickers) : tickersAll;
       if (!deploymentMode.isManagedPolygonProxy && !polygonKey && !minishareDailyAuth){
-        el.statusHint.textContent = "請先填 Massive / Polygon 代理 key，或者貼入 minishare 美股日線授權碼。";
+        el.statusHint.textContent = "請先填 Massive / Polygon 代理 key，或者 TTShare 美股日線授權碼。";
         return;
       }
       if (!tickers.length){
@@ -4316,7 +4338,7 @@
             el.statusHint.textContent = deploymentMode.isManagedPolygonProxy
               ? "伺服器端資料權限無效、已過期，或者權限唔啱。請更新對應授權後再試。"
               : (minishareDailyAuth
-                ? "minishare 美股日線授權碼無效、未生效，或者權限唔啱。請去設定更新 key 後再試。"
+                ? "TTShare 美股日線授權碼無效、未生效，或者未開通 us_daily 權限。請去設定更新後再試。"
                 : "Massive / Polygon 代理 Key 無效、已過期，或者權限唔啱。請去設定更新 key 後再試。");
             setLoadingState(0, "等待更新");
             return;
@@ -4509,9 +4531,9 @@
       el.errorCount.textContent = String(errorCounter);
       el.heroErrors.textContent = String(errorCounter);
       el.statusHint.textContent = latestFinnhubMode === "normal"
-        ? `完成：成功 ${latestDataset.length}/${tickers.length}，已接入 minishare 新聞。`
+        ? `完成：成功 ${latestDataset.length}/${tickers.length}，已接入 TTShare 新聞。`
         : latestFinnhubMode === "missing"
-        ? `完成：成功 ${latestDataset.length}/${tickers.length}，但未設定 minishare 授權碼，所以今輪只完成價格掃描。`
+        ? `完成：成功 ${latestDataset.length}/${tickers.length}，但未設定 TTShare 新聞授權碼，所以今輪只完成價格掃描。`
         : `完成：成功 ${latestDataset.length}/${tickers.length}，但新聞拉取失敗，所以今輪以價格掃描為主。`;
 
       renderScannerPage();
